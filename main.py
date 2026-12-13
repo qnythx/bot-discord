@@ -4,10 +4,13 @@ import json
 import os
 import asyncio
 
+import env_loader
+env_loader.load_env()
+
 import guild_settings
 
 # BOT SETUP
-BOT_TOKEN = "YOUR_DISCORD_BOT_TOKEN_HERE"
+BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_DISCORD_BOT_TOKEN_HERE")
 OWNER_ID = 1278867909229285448  # ID qnythx
 
 #INTENTS SETUP
