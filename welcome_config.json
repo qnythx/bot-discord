@@ -1,0 +1,28 @@
+{
+  "1311658357970571324": {
+    "welcome_enabled": true,
+    "welcome_channel_id": 1388854231678849116,
+    "welcome_title": "👋 Chào Mừng Thành Viên Mới!",
+    "welcome_msg": "Chào mừng {user} đã đến với **{server}**! Hiện server có **{membercount}** thành viên.",
+    "goodbye_enabled": true,
+    "goodbye_channel_id": 1388854231678849116,
+    "goodbye_title": "👋 Tạm Biệt Thành Viên",
+    "goodbye_msg": "Tạm biệt **{username}** đã rời **{server}**. Hẹn gặp lại!",
+    "dm_enabled": true,
+    "dm_title": "📩 Chào Mừng Đến Với {server}",
+    "dm_msg": "Xin chào {user}! Cảm ơn bạn đã tham gia **{server}**. Chúc bạn vui vẻ!"
+  },
+  "1563217537980833822": {
+    "welcome_enabled": true,
+    "welcome_channel_id": 1563217539029405849,
+    "welcome_title": "👋 Chào Mừng Thành Viên Mới!",
+    "welcome_msg": "Chào mừng {user} đã đến với **{server}**! Hiện server có **{membercount}** thành viên.",
+    "goodbye_enabled": true,
+    "goodbye_channel_id": 1563217539029405849,
+    "goodbye_title": "👋 Tạm Biệt Thành Viên",
+    "goodbye_msg": "Tạm biệt **{username}** đã rời **{server}**. Hẹn gặp lại!",
+    "dm_enabled": true,
+    "dm_title": "📩 Chào Mừng Đến Với {server}",
+    "dm_msg": "Xin chào {user}! Cảm ơn bạn đã tham gia **{server}**. Chúc bạn vui vẻ!"
+  }
+}
