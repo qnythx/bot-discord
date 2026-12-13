@@ -4,5 +4,26 @@
     "economy": {
         "1278867909229285448": 1100
     },
-    "command_history": []
+    "command_history": [
+        {
+            "command": "code",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/buXrrwU",
+            "timestamp": 1797144808
+        },
+        {
+            "command": "apply",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/9CYCQjd",
+            "timestamp": 1797144847
+        }
+    ]
 }
