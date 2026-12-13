@@ -1,3 +1,4 @@
+import os
 import discord
 from discord.ext import commands
 from google import genai
@@ -6,7 +7,7 @@ from google.genai import types
 class AICog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.gemini_api_key = "AIzaSyAuoBXaTke4_5MsyTZgouWAtSwQ25ZhZsk"
+        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
         self.ai_client = genai.Client(api_key=self.gemini_api_key)
         
         self.system_prompt = (
