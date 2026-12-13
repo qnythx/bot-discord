@@ -1,0 +1,43 @@
+{
+  "1424789522843173037": {
+    "enabled": true,
+    "channel_id": 1581519635923345482,
+    "last_word": null,
+    "last_user": null,
+    "used": [],
+    "scores": {},
+    "lang": "en"
+  },
+  "1311658357970571324": {
+    "enabled": true,
+    "channel_id": null,
+    "last_word": null,
+    "last_user": null,
+    "used": [],
+    "scores": {},
+    "lang": "vi"
+  },
+  "1563217537980833822": {
+    "enabled": true,
+    "channel_id": 1581311598700527676,
+    "last_word": "xin chào",
+    "last_user": 1278867909229285448,
+    "used": [
+      "xin chào"
+    ],
+    "scores": {
+      "1278867909229285448": 10,
+      "1483497882148540438": 8
+    },
+    "lang": "vi"
+  },
+  "1104002017741000785": {
+    "enabled": true,
+    "channel_id": null,
+    "last_word": null,
+    "last_user": null,
+    "used": [],
+    "scores": {},
+    "lang": "vi"
+  }
+}
