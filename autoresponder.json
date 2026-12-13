@@ -47,6 +47,10 @@
       "có mẹo cả đấy": {
         "reply": "{user}\n*\"Từ MẸO bạn phải ghi hoa lên\nChứ MẸO bạn bé quá.\"*\n-# Ông 5f4.",
         "mode": "contains"
+      },
+      "cặc": {
+        "reply": "# cặc\n-# c3m",
+        "mode": "contains"
       }
     }
   },
