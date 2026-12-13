@@ -1,0 +1,42 @@
+{
+  "1424789522843173037": {
+    "enabled": true,
+    "channel_id": 1581524217260802189,
+    "log_channel_id": 1513205871671382128,
+    "action": "softban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0,
+    "warning_channel_id": 1581524217260802189,
+    "warning_message_id": 1581528397186867272
+  },
+  "1104002017741000785": {
+    "enabled": false,
+    "channel_id": null,
+    "log_channel_id": null,
+    "action": "ban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0
+  },
+  "1311658357970571324": {
+    "enabled": false,
+    "channel_id": null,
+    "log_channel_id": null,
+    "action": "ban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0
+  },
+  "1563217537980833822": {
+    "enabled": true,
+    "channel_id": 1576614351903789070,
+    "log_channel_id": 1563217538819686509,
+    "action": "softban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0,
+    "warning_channel_id": 1576614351903789070,
+    "warning_message_id": 1581528555194679430
+  }
+}
