@@ -24,5 +24,18 @@
     "dm_enabled": true,
     "dm_title": "📩 Chào Mừng Đến Với {server}",
     "dm_msg": "Xin chào {user}! Cảm ơn bạn đã tham gia **{server}**. Chúc bạn vui vẻ!"
+  },
+  "1104002017741000785": {
+    "welcome_enabled": false,
+    "welcome_channel_id": null,
+    "welcome_title": "👋 Chào Mừng Thành Viên Mới!",
+    "welcome_msg": "Chào mừng {user} đã đến với **{server}**! Hiện server có **{membercount}** thành viên.",
+    "goodbye_enabled": false,
+    "goodbye_channel_id": null,
+    "goodbye_title": "👋 Tạm Biệt Thành Viên",
+    "goodbye_msg": "Tạm biệt **{username}** đã rời **{server}**. Hẹn gặp lại!",
+    "dm_enabled": false,
+    "dm_title": "📩 Chào Mừng Đến Với {server}",
+    "dm_msg": "Xin chào {user}! Cảm ơn bạn đã tham gia **{server}**. Chúc bạn vui vẻ!"
   }
 }
