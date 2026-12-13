@@ -48,7 +48,7 @@ class ConfirmCloneView(discord.ui.View):
         if interaction.user.id != self.author_id:
             return await interaction.response.send_message("❌ Chỉ người gọi lệnh mới bấm được.", ephemeral=True)
 
-        label = "🗑️ Đang xóa toàn bộ kênh cũ và clone lại từ đầu" if wipe else "📥 Đang giữ kênh cũ và clone đè"
+        label = "🗑️ Đang xóa toàn bộ kênh, danh mục, role cũ và clone lại từ đầu" if wipe else "📥 Đang giữ kênh cũ và clone đè"
         await interaction.response.edit_message(
             content=f"⏳ {label} từ **{self.src.name}** sang **{self.dst.name}**...",
             view=None,
@@ -71,7 +71,7 @@ class ConfirmCloneView(discord.ui.View):
     async def overwrite_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._start(interaction, wipe=False)
 
-    @discord.ui.button(label="🗑️ Xóa hết kênh & Clone mới", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="🗑️ Xóa hết & Clone mới", style=discord.ButtonStyle.danger)
     async def wipe_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._start(interaction, wipe=True)
 
@@ -287,8 +287,9 @@ class ServerManageCog(commands.Cog):
 
         msg_limit = max(0, min(int(msg_limit), 500))
 
-        # 0) Nếu chọn chế độ wipe: xóa toàn bộ kênh và danh mục cũ trước khi clone
+        # 0) Nếu chọn chế độ wipe: xóa toàn bộ kênh, danh mục và role xóa được trước khi clone
         deleted_chs = 0
+        deleted_roles = 0
         if wipe:
             non_cats = [c for c in dst.channels if not isinstance(c, discord.CategoryChannel)]
             cats = list(dst.categories)
@@ -296,6 +297,17 @@ class ServerManageCog(commands.Cog):
                 try:
                     await ch.delete(reason=f"Xóa trước khi clone từ {src.name}")
                     deleted_chs += 1
+                    await asyncio.sleep(0.25)
+                except Exception:
+                    pass
+
+            top_pos = dst.me.top_role.position
+            for r in list(dst.roles):
+                if r.is_default() or r.managed or r.position >= top_pos:
+                    continue
+                try:
+                    await r.delete(reason=f"Xóa trước khi clone từ {src.name}")
+                    deleted_roles += 1
                     await asyncio.sleep(0.25)
                 except Exception:
                     pass
@@ -466,7 +478,7 @@ class ServerManageCog(commands.Cog):
                     except Exception:
                         pass
 
-        wipe_note = f"đã xóa **{deleted_chs}** kênh/danh mục cũ, " if wipe else ""
+        wipe_note = f"đã xóa **{deleted_chs}** kênh/danh mục & **{deleted_roles}** roles cũ, " if wipe else ""
         return (
             f"✅ Đã clone từ **{src.name}** → **{dst.name}** ({wipe_note}"
             f"**{created_roles}** roles, **{created_cats}** danh mục, **{created_chs}** kênh mới, "
@@ -515,7 +527,7 @@ class ServerManageCog(commands.Cog):
     @commands.command(name="cloneserver", aliases=["clone_server"])
     @commands.guild_only()
     async def cloneserver(self, ctx, source_guild_id: int, msg_limit: int = 50, mode: Optional[str] = None):
-        """(Owner bot) Clone server: chọn giữ kênh cũ & đè hoặc xóa hết kênh cũ & clone mới"""
+        """(Owner bot) Clone server: chọn giữ kênh cũ & đè hoặc xóa hết & clone mới"""
         if not self._is_bot_owner(ctx.author.id):
             return
         src = self.bot.get_guild(source_guild_id)
@@ -538,10 +550,10 @@ class ServerManageCog(commands.Cog):
         elif m in ("overwrite", "de", "merge", "keep"):
             wipe = False
         else:
-            return await ctx.send("❌ `mode` không hợp lệ. Dùng `overwrite` (đè) hoặc `wipe` (xóa hết kênh cũ), hoặc bỏ trống để chọn nút.")
+            return await ctx.send("❌ `mode` không hợp lệ. Dùng `overwrite` (đè) hoặc `wipe` (xóa hết), hoặc bỏ trống để chọn nút.")
 
         msg = await ctx.send(
-            f"⏳ {'Đang xóa hết kênh cũ và clone mới' if wipe else 'Đang giữ kênh cũ và clone đè'} từ **{src.name}**..."
+            f"⏳ {'Đang xóa hết kênh, danh mục, role cũ và clone mới' if wipe else 'Đang giữ kênh cũ và clone đè'} từ **{src.name}**..."
         )
         res = await self._execute_and_report(src, ctx.guild, ctx.author, msg, msg_limit, wipe)
         try:
@@ -549,11 +561,11 @@ class ServerManageCog(commands.Cog):
         except Exception:
             pass
 
-    @app_commands.command(name="cloneserver", description="(Bot Owner) Clone server (keep & overwrite, or wipe all channels first)")
+    @app_commands.command(name="cloneserver", description="(Bot Owner) Clone server (keep & overwrite, or wipe all channels/roles first)")
     @app_commands.choices(
         mode=[
             app_commands.Choice(name="Giữ kênh cũ & Đè (overwrite)", value="overwrite"),
-            app_commands.Choice(name="Xóa hết kênh cũ & Clone mới (wipe)", value="wipe"),
+            app_commands.Choice(name="Xóa hết & Clone mới (wipe)", value="wipe"),
         ]
     )
     async def slash_cloneserver(
