@@ -1,0 +1,57 @@
+{
+  "1424789522843173037": {
+    "enabled": true,
+    "rules": {
+      "star light": {
+        "reply": "discord.gg/whwDvDYUSw",
+        "mode": "contains"
+      },
+      "sv": {
+        "reply": "discord.gg/bF66fabeCU",
+        "mode": "contains"
+      },
+      "quán trà": {
+        "reply": "discord.gg/bF66fabeCU",
+        "mode": "contains"
+      },
+      "qt": {
+        "reply": "discord.gg/bF66fabeCU",
+        "mode": "contains"
+      },
+      "5f4": {
+        "reply": "1278867909229285448\n`1278867909229285448`",
+        "mode": "contains"
+      },
+      "quantra": {
+        "reply": "discord.gg/bF66fabeCU",
+        "mode": "contains"
+      },
+      "sl": {
+        "reply": "discord.gg/whwDvDYUSw",
+        "mode": "contains"
+      }
+    }
+  },
+  "1311658357970571324": {
+    "enabled": true,
+    "rules": {
+      "có mẹo cả đấy": {
+        "reply": "{user}\n*\"Từ MẸO bạn phải ghi hoa lên\nChứ MẸO bạn bé quá.\"*\n-# Ông 5f4.",
+        "mode": "contains"
+      }
+    }
+  },
+  "1563217537980833822": {
+    "enabled": true,
+    "rules": {
+      "có mẹo cả đấy": {
+        "reply": "{user}\n*\"Từ MẸO bạn phải ghi hoa lên\nChứ MẸO bạn bé quá.\"*\n-# Ông 5f4.",
+        "mode": "contains"
+      }
+    }
+  },
+  "1104002017741000785": {
+    "enabled": true,
+    "rules": {}
+  }
+}
