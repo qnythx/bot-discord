@@ -2,7 +2,7 @@
     "warns": {},
     "warn_limits": {},
     "economy": {
-        "1278867909229285448": 1091099
+        "1278867909229285448": 1092099
     },
     "command_history": [
         {
@@ -734,6 +734,26 @@
             "guild_name": "Máy chủ của 5f4",
             "invite_url": "https://discord.gg/BBN3Uek",
             "timestamp": 1797176952
+        },
+        {
+            "command": "apply",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1581668578451660952,
+            "guild_name": "Máy chủ của 5f4",
+            "invite_url": "https://discord.gg/cuy97K8",
+            "timestamp": 1797177098
+        },
+        {
+            "command": "reload",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1581668578451660952,
+            "guild_name": "Máy chủ của 5f4",
+            "invite_url": "https://discord.gg/Un2b27S",
+            "timestamp": 1797177110
         }
     ]
 }
