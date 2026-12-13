@@ -16,7 +16,7 @@ GH_CONFIG_FILE = "github_config.json"
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Không push file nhạy cảm chứa token/cookie lên GitHub
-SKIP_FILES = {"github_config.json", "cookies.txt"}
+SKIP_FILES = {"github_config.json", "cookies.txt", ".env"}
 SKIP_PREFIXES = ("cookies", ".pip_tmp", ".audio_cache", "__pycache__", "music", ".git")
 
 
@@ -109,7 +109,7 @@ class GitHubSyncCog(commands.Cog):
             for fname in files:
                 if fname in SKIP_FILES or fname.startswith(SKIP_PREFIXES) or fname.endswith((".pyc", ".tmp")):
                     continue
-                if not fname.endswith((".py", ".json", ".txt", ".md")):
+                if not fname.endswith((".py", ".json", ".txt", ".md")) and fname not in (".gitignore", ".env.example"):
                     continue
                 full = os.path.join(root, fname)
                 rel = os.path.relpath(full, ROOT_DIR).replace("\\", "/")
