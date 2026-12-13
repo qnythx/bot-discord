@@ -38,5 +38,23 @@
     "caught_count": 0,
     "warning_channel_id": 1576614351903789070,
     "warning_message_id": 1581528555194679430
+  },
+  "1331886878986735646": {
+    "enabled": false,
+    "channel_id": null,
+    "log_channel_id": null,
+    "action": "ban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0
+  },
+  "1581668578451660952": {
+    "enabled": false,
+    "channel_id": null,
+    "log_channel_id": null,
+    "action": "ban",
+    "whitelist_users": [],
+    "whitelist_roles": [],
+    "caught_count": 0
   }
 }
