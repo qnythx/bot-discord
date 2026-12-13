@@ -2,7 +2,7 @@
     "warns": {},
     "warn_limits": {},
     "economy": {
-        "1278867909229285448": 5100
+        "1278867909229285448": 8100
     },
     "command_history": [
         {
@@ -64,6 +64,26 @@
             "guild_name": "/secret*thx",
             "invite_url": "https://discord.gg/Y92wazV",
             "timestamp": 1797143214
+        },
+        {
+            "command": "ghbackup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/ETfS6Mh",
+            "timestamp": 1797143223
+        },
+        {
+            "command": "apply",
+            "prefix": ".",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/HgYAZ9u",
+            "timestamp": 1797144220
         }
     ]
 }
