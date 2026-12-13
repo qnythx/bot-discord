@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 import json
 import os
+import sys
 import asyncio
 
 import env_loader
@@ -73,6 +74,33 @@ def save_data():
         print(f"Lỗi khi ghi file dữ liệu: {e}")
 
 bot.save_data = save_data
+
+@bot.command(name="restart", aliases=["reboot"])
+async def restart_bot(ctx):
+    """(Owner) Lưu dữ liệu và khởi động lại bot."""
+    if ctx.author.id != OWNER_ID:
+        return
+    await ctx.send("🔄 Đang lưu dữ liệu và khởi động lại bot...")
+    try:
+        save_data()
+    except Exception:
+        pass
+    bot._restart_requested = True
+    await bot.close()
+
+
+@bot.command(name="shutdown", aliases=["off", "tatbot"])
+async def shutdown_bot(ctx):
+    """(Owner) Lưu dữ liệu và tắt hẳn bot."""
+    if ctx.author.id != OWNER_ID:
+        return
+    await ctx.send("🛑 Đang lưu dữ liệu và tắt bot...")
+    try:
+        save_data()
+    except Exception:
+        pass
+    bot._restart_requested = False
+    await bot.close()
 
 @bot.event
 async def on_ready():
@@ -235,7 +263,11 @@ async def main():
         print("loi chua dien token")
         return
 
-    await bot.start(token)
+    try:
+        await bot.start(token)
+    finally:
+        if getattr(bot, "_restart_requested", False):
+            os.execv(sys.executable, [sys.executable] + sys.argv)
 
 if __name__ == "__main__":
     asyncio.run(main())
