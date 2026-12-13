@@ -2,7 +2,7 @@
     "warns": {},
     "warn_limits": {},
     "economy": {
-        "1278867909229285448": 43100
+        "1278867909229285448": 1049099
     },
     "command_history": [
         {
@@ -264,6 +264,276 @@
             "guild_name": "/secret*thx",
             "invite_url": "https://discord.gg/7Ba9SuC",
             "timestamp": 1797163159
+        },
+        {
+            "command": "load",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/CAhZzP9",
+            "timestamp": 1797163166
+        },
+        {
+            "command": "ping",
+            "prefix": ".",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/4wY8WXu",
+            "timestamp": 1797163269
+        },
+        {
+            "command": "ls",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/PBbx6bw",
+            "timestamp": 1797163365
+        },
+        {
+            "command": "help",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/jsWbEa5",
+            "timestamp": 1797163383
+        },
+        {
+            "command": "creategiftcode",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/RBtPSBJ",
+            "timestamp": 1797163430
+        },
+        {
+            "command": "giftcode",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/kCyCVW9",
+            "timestamp": 1797163463
+        },
+        {
+            "command": "creategiftcode",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/ypTzWBf",
+            "timestamp": 1797163481
+        },
+        {
+            "command": "profile",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/7kHQVYc",
+            "timestamp": 1797163496
+        },
+        {
+            "command": "lyric",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/K5EEvFU",
+            "timestamp": 1797163553
+        },
+        {
+            "command": "clear",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/xgMpR2s",
+            "timestamp": 1797163686
+        },
+        {
+            "command": "stickysetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/jAWc3vc",
+            "timestamp": 1797163739
+        },
+        {
+            "command": "arsetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/rwnmnW3",
+            "timestamp": 1797163756
+        },
+        {
+            "command": "clear",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/AQhwDAE",
+            "timestamp": 1797163791
+        },
+        {
+            "command": "welcomesetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/rasBVKD",
+            "timestamp": 1797163839
+        },
+        {
+            "command": "help",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/6sZnYUA",
+            "timestamp": 1797163983
+        },
+        {
+            "command": "countsetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/YwnvUT2",
+            "timestamp": 1797163994
+        },
+        {
+            "command": "countsetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1311658357970571324,
+            "guild_name": "Quán Trà",
+            "invite_url": "https://discord.gg/Ub6rXdr",
+            "timestamp": 1797164036
+        },
+        {
+            "command": "countsetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/sfYVUcG",
+            "timestamp": 1797164132
+        },
+        {
+            "command": "countsetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1331886878986735646,
+            "guild_name": "Thành Phố Yên Tĩnh | Clone",
+            "invite_url": "https://discord.gg/Q5WrSCy",
+            "timestamp": 1797164248
+        },
+        {
+            "command": "welcomesetup",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1331886878986735646,
+            "guild_name": "Thành Phố Yên Tĩnh | Clone",
+            "invite_url": "https://discord.gg/TkG588z",
+            "timestamp": 1797164266
+        },
+        {
+            "command": "help",
+            "prefix": ".",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/Ge8h49v",
+            "timestamp": 1797164495
+        },
+        {
+            "command": "help",
+            "prefix": ".",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/8npzqhQ",
+            "timestamp": 1797164508
+        },
+        {
+            "command": "forwards",
+            "prefix": ".",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/CXCtDyg",
+            "timestamp": 1797164520
+        },
+        {
+            "command": "setforward",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/HyUq2vZ",
+            "timestamp": 1797164559
+        },
+        {
+            "command": "help",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/YqRDmCC",
+            "timestamp": 1797164854
+        },
+        {
+            "command": "help",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/rdSZCbh",
+            "timestamp": 1797164865
+        },
+        {
+            "command": "ls",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/4TZzbAf",
+            "timestamp": 1797165052
         }
     ]
 }
