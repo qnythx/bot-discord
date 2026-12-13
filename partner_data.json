@@ -1,0 +1,43 @@
+{
+  "1311658357970571324": {
+    "channel_id": 1372063113192538132,
+    "log_channel_id": 1576961538047090768,
+    "partner_role_id": 1311658358020771874,
+    "manager_role_id": null,
+    "ping_role": true,
+    "server_ad": "",
+    "total": 2,
+    "staff_counts": {
+      "1278867909229285448": 1
+    },
+    "history": [
+      {
+        "num": 5,
+        "server_name": "jss",
+        "rep_id": 1365320431388856320,
+        "staff_id": 1278867909229285448,
+        "invite": "",
+        "list_msg_id": 1581327925423120437,
+        "status": "active",
+        "at": 1797088356
+      }
+    ],
+    "list_channel_id": 1372063078463701083,
+    "notif_role_id": 1372535554998272070
+  },
+  "1424789522843173037": {
+    "channel_id": null,
+    "log_channel_id": null,
+    "partner_role_id": null,
+    "manager_role_id": null,
+    "ping_role": false,
+    "server_ad": "",
+    "total": 0,
+    "staff_counts": {},
+    "history": []
+  },
+  "_salary_meta": {
+    "last_week": "2026-W50",
+    "last_at": 1797088707
+  }
+}
