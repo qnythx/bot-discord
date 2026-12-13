@@ -2,6 +2,7 @@ import base64
 import datetime
 import json
 import os
+import re
 import shutil
 import traceback
 
@@ -16,7 +17,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Không push file nhạy cảm chứa token/cookie lên GitHub
 SKIP_FILES = {"github_config.json", "cookies.txt"}
-SKIP_PREFIXES = ("cookies", ".pip_tmp", ".audio_cache", "__pycache__")
+SKIP_PREFIXES = ("cookies", ".pip_tmp", ".audio_cache", "__pycache__", "music", ".git")
 
 
 class GitHubSyncCog(commands.Cog):
@@ -125,6 +126,14 @@ class GitHubSyncCog(commands.Cog):
             try:
                 with open(full, "rb") as f:
                     data = f.read()
+                if rel.endswith(".py"):
+                    text = data.decode("utf-8", errors="ignore")
+                    text = re.sub(
+                        r'BOT_TOKEN\s*=\s*["\'][^"\']+["\']',
+                        'BOT_TOKEN = "YOUR_DISCORD_BOT_TOKEN_HERE"',
+                        text,
+                    )
+                    data = text.encode("utf-8")
                 ok, info = await self._gh_put_file(rel, data, f"{reason}: {rel} ({ts})")
                 if ok:
                     ok_cnt += 1
