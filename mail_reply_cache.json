@@ -28,5 +28,83 @@
     "from_email": "mailer-daemon@googlemail.com",
     "subject": "Delivery Status Notification (Failure)",
     "message_id": "<6b1fc08a.058d892e.21d331.0df1.GMR@mx.google.com>"
+  },
+  "1581986834429251657": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "dwayne.mcdaniel@gitguardian.com",
+    "subject": "Block Secrets in Claude Code, Cursor and Copilot",
+    "message_id": "<20261214104641.d3b89b34c33e98a5@cio70202.gitguardian.com>"
+  },
+  "1581997942858977342": {
+    "account_email": "locpro.discord1@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật",
+    "message_id": "<2CbPYKKo7rVfUaqMOJuEWg@notifications.google.com>"
+  },
+  "1581997946218483733": {
+    "account_email": "locpro.discord1@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật",
+    "message_id": "<2g7DAAyPxGSBgt9UC7TueQ@notifications.google.com>"
+  },
+  "1581997949905404036": {
+    "account_email": "locpro.discord1@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật",
+    "message_id": "<AJ5h7u5pg6sEvP_83YJy4g@notifications.google.com>"
+  },
+  "1581998428177567745": {
+    "account_email": "locpro.discord1@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật cho lehoangloc.contact@gmail.com",
+    "message_id": "<Qnmc6YxVItKE4qqnIdGsUA@notifications.google.com>"
+  },
+  "1581998950179676242": {
+    "account_email": "lehoangloc.contact@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật cho locpro.discord1@gmail.com",
+    "message_id": "<cz5mzIkkyCEmuAfPDhpYCg@notifications.google.com>"
+  },
+  "1581998953900019825": {
+    "account_email": "lehoangloc.contact@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật",
+    "message_id": "<VcC40BcqHGYSNm1lSIWMZA@notifications.google.com>"
+  },
+  "1581998958299971715": {
+    "account_email": "lehoangloc.contact@gmail.com",
+    "from_email": "no-reply@google.com",
+    "subject": "✅ Chào Hoàng Lộc! Hãy hoàn tất quy trình thiết lập thiết bị 2510DRA23E của bạn cùng với Google",
+    "message_id": "<f39bc253b43db0537962f7e0893c78e675011585-20079005-111501470@google.com>"
+  },
+  "1581999734300614767": {
+    "account_email": "quantra.bot@gmail.com",
+    "from_email": "no-reply@google.com",
+    "subject": "✅ Finish setting up your new Google Account on your Redmi Note 15",
+    "message_id": "<24c616db5da53050b6c3a5b1ae39a79b7fa113ad-20079005-111530457@google.com>"
+  },
+  "1581999739082379305": {
+    "account_email": "quantra.bot@gmail.com",
+    "from_email": "no-reply@accounts.google.com",
+    "subject": "Cảnh báo bảo mật",
+    "message_id": "<7Wi5JMVEY2Jri7yZjS3xOQ@notifications.google.com>"
+  },
+  "1582005807933948001": {
+    "account_email": "locpro.discord1@gmail.com",
+    "from_email": "googleplay-noreply@google.com",
+    "subject": "Những thay đổi sắp tới đối với phương thức xác minh giao dịch mua trên Google Play",
+    "message_id": "<9df0f594fbb9d477034e044f8c9202e9d74017ab-20421356-111932044@google.com>"
+  },
+  "1582006033877041303": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "qnyer@proton.me",
+    "subject": "Re: Ydudd",
+    "message_id": "<xpOy6gyXGJSymc0khZulPvM4H5ArHIwO5Kutw1wYy7JGiWmpVCpc0tZKOmkWteu7m5ypT8hTnOR8t9q8l0D4yraP0hSqK7uyYE1barB-05Y=@proton.me>"
+  },
+  "1582007932218777683": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "qnyer@proton.me",
+    "subject": "Re: Ydudd",
+    "message_id": "<K-HXES7qmGmzgkLZYdT5ju8SiHsHfrsZJme_UDZC5HkA5CUZsRjS_CSHa_YVT56CDsL806qRXGehndIKtHv3uiJRoiZ4s285a64lalvktyI=@proton.me>"
   }
 }
