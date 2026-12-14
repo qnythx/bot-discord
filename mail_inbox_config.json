@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "default_channel_id": 1581713084295286825,
+  "routes": {
+    "primary": 1581713084295286825,
+    "social": 1581713089462542468,
+    "updates": 1581713092876967947,
+    "promo": 1581713097456885790,
+    "trash": 1581713100804202628
+  },
+  "last_inbox_uid": 765,
+  "last_spam_uid": 13
+}
