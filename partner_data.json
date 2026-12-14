@@ -34,10 +34,12 @@
     "server_ad": "",
     "total": 0,
     "staff_counts": {},
-    "history": []
+    "history": [],
+    "list_channel_id": null,
+    "notif_role_id": null
   },
   "_salary_meta": {
     "last_week": "2026-W51",
-    "last_at": 1797184810
+    "last_at": 1797248734
   }
 }
