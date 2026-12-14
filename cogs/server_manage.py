@@ -44,13 +44,15 @@ class ConfirmCloneView(discord.ui.View):
         self.dst = dst
         self.msg_limit = msg_limit
 
-    async def _start(self, interaction: discord.Interaction, wipe: bool):
+    async def _start(self, interaction: discord.Interaction, wipe: bool, clone_msgs: bool):
         if interaction.user.id != self.author_id:
             return await interaction.response.send_message("❌ Chỉ người gọi lệnh mới bấm được.", ephemeral=True)
 
-        label = "🗑️ Đang xóa toàn bộ kênh, danh mục, role cũ và clone lại từ đầu" if wipe else "📥 Đang giữ kênh cũ và clone đè"
+        limit = self.msg_limit if (clone_msgs and self.msg_limit > 0) else (50 if clone_msgs else 0)
+        mode_txt = "xóa hết rồi clone mới" if wipe else "giữ kênh cũ & clone đè"
+        msg_txt = f"kèm tối đa {limit} tin/kênh" if limit > 0 else "không clone tin nhắn"
         await interaction.response.edit_message(
-            content=f"⏳ {label} từ **{self.src.name}** sang **{self.dst.name}**...",
+            content=f"⏳ Đang {mode_txt} ({msg_txt}) từ **{self.src.name}** sang **{self.dst.name}**...",
             view=None,
         )
         msg = await interaction.original_response()
@@ -59,7 +61,7 @@ class ConfirmCloneView(discord.ui.View):
             self.dst,
             author=interaction.user,
             msg=msg,
-            msg_limit=self.msg_limit,
+            msg_limit=limit,
             wipe=wipe,
         )
         try:
@@ -67,15 +69,23 @@ class ConfirmCloneView(discord.ui.View):
         except Exception:
             pass
 
-    @discord.ui.button(label="📥 Giữ kênh cũ & Đè", style=discord.ButtonStyle.primary)
-    async def overwrite_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._start(interaction, wipe=False)
+    @discord.ui.button(label="📥 Đè (Không clone tin)", style=discord.ButtonStyle.secondary, row=0)
+    async def overwrite_nomsg_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._start(interaction, wipe=False, clone_msgs=False)
 
-    @discord.ui.button(label="🗑️ Xóa hết & Clone mới", style=discord.ButtonStyle.danger)
-    async def wipe_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._start(interaction, wipe=True)
+    @discord.ui.button(label="🗑️ Xóa hết (Không clone tin)", style=discord.ButtonStyle.danger, row=0)
+    async def wipe_nomsg_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._start(interaction, wipe=True, clone_msgs=False)
 
-    @discord.ui.button(label="❌ Hủy", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="💬 Đè + Clone tin nhắn", style=discord.ButtonStyle.primary, row=1)
+    async def overwrite_msg_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._start(interaction, wipe=False, clone_msgs=True)
+
+    @discord.ui.button(label="🔥 Xóa hết + Clone tin nhắn", style=discord.ButtonStyle.danger, row=1)
+    async def wipe_msg_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._start(interaction, wipe=True, clone_msgs=True)
+
+    @discord.ui.button(label="❌ Hủy", style=discord.ButtonStyle.secondary, row=2)
     async def cancel_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.author_id:
             return await interaction.response.send_message("❌ Chỉ người gọi lệnh mới bấm được.", ephemeral=True)
@@ -274,6 +284,22 @@ class ServerManageCog(commands.Cog):
                 pass
         return sent
 
+    async def _fast_delete_items(self, items: list, reason: str, concurrency: int = 8) -> int:
+        if not items:
+            return 0
+        sem = asyncio.Semaphore(concurrency)
+
+        async def _del(obj):
+            async with sem:
+                try:
+                    await obj.delete(reason=reason)
+                    return 1
+                except Exception:
+                    return 0
+
+        results = await asyncio.gather(*(_del(item) for item in items))
+        return sum(results)
+
     async def _run_clone(
         self,
         src: discord.Guild,
@@ -287,54 +313,69 @@ class ServerManageCog(commands.Cog):
 
         msg_limit = max(0, min(int(msg_limit), 500))
 
-        # 0) Nếu chọn chế độ wipe: xóa toàn bộ kênh, danh mục và role xóa được trước khi clone
+        # 0) Nếu chọn chế độ wipe: xóa song song siêu nhanh toàn bộ kênh, danh mục và role xóa được
         deleted_chs = 0
         deleted_roles = 0
         if wipe:
+            reason = f"Xóa trước khi clone từ {src.name}"
             non_cats = [c for c in dst.channels if not isinstance(c, discord.CategoryChannel)]
             cats = list(dst.categories)
-            for ch in non_cats + cats:
-                try:
-                    await ch.delete(reason=f"Xóa trước khi clone từ {src.name}")
-                    deleted_chs += 1
-                    await asyncio.sleep(0.25)
-                except Exception:
-                    pass
-
             top_pos = dst.me.top_role.position
-            for r in list(dst.roles):
-                if r.is_default() or r.managed or r.position >= top_pos:
-                    continue
-                try:
-                    await r.delete(reason=f"Xóa trước khi clone từ {src.name}")
-                    deleted_roles += 1
-                    await asyncio.sleep(0.25)
-                except Exception:
-                    pass
+            deletable_roles = [
+                r for r in dst.roles
+                if not r.is_default() and not r.managed and r.position < top_pos
+            ]
+            deleted_chs += await self._fast_delete_items(non_cats, reason)
+            deleted_chs += await self._fast_delete_items(cats, reason)
+            deleted_roles += await self._fast_delete_items(deletable_roles, reason)
 
-        # 1) Clone roles (tái sử dụng role trùng tên nếu đã có ở server đích)
+        # 1) Clone roles song song siêu nhanh (tái sử dụng role trùng tên nếu đã có)
         role_map: dict[int, discord.Role] = {src.default_role.id: dst.default_role}
         existing_roles = {r.name.strip().casefold(): r for r in dst.roles if not r.is_default() and not r.managed}
         roles_to_clone = [r for r in src.roles if not r.is_default() and not r.managed]
-        created_roles = 0
+        role_sem = asyncio.Semaphore(6)
+        pending_roles = []
         for r in roles_to_clone:
             key = r.name.strip().casefold()
             if key in existing_roles:
                 role_map[r.id] = existing_roles[key]
-                continue
-            try:
-                nr = await dst.create_role(
-                    name=r.name,
-                    permissions=r.permissions,
-                    color=r.color,
-                    hoist=r.hoist,
-                    mentionable=r.mentionable,
-                    reason=f"Clone từ {src.name}",
-                )
-                role_map[r.id] = nr
+            else:
+                pending_roles.append((key, r))
+
+        async def _create_role_task(key: str, r: discord.Role):
+            async with role_sem:
+                try:
+                    nr = await dst.create_role(
+                        name=r.name,
+                        permissions=r.permissions,
+                        color=r.color,
+                        hoist=r.hoist,
+                        mentionable=r.mentionable,
+                        reason=f"Clone từ {src.name}",
+                    )
+                    return key, r, nr
+                except Exception:
+                    return key, r, None
+
+        role_results = await asyncio.gather(*(_create_role_task(k, r) for k, r in pending_roles))
+        created_roles = 0
+        for key, src_r, nr in role_results:
+            if nr is not None:
+                role_map[src_r.id] = nr
                 existing_roles[key] = nr
                 created_roles += 1
-                await asyncio.sleep(0.35)
+
+        # Khôi phục thứ tự role trong 1 request duy nhất
+        if created_roles > 1:
+            try:
+                max_pos = max(1, dst.me.top_role.position - 1)
+                pos_map = {}
+                for idx, src_r in enumerate(roles_to_clone, start=1):
+                    dst_r = role_map.get(src_r.id)
+                    if dst_r is not None and not dst_r.is_default() and dst_r.position < dst.me.top_role.position:
+                        pos_map[dst_r] = min(idx, max_pos)
+                if pos_map:
+                    await dst.edit_role_positions(positions=pos_map)
             except Exception:
                 pass
 
@@ -349,29 +390,40 @@ class ServerManageCog(commands.Cog):
                         mapped[m] = ow
             return mapped
 
-        # 2) Clone categories
+        # 2) Clone categories song song siêu nhanh
         cat_map: dict[int, discord.CategoryChannel] = {}
         existing_cats = {c.name.strip().casefold(): c for c in dst.categories}
-        created_cats = 0
+        cat_sem = asyncio.Semaphore(8)
+        pending_cats = []
         for cat in sorted(src.categories, key=lambda c: c.position):
             key = cat.name.strip().casefold()
             if key in existing_cats:
                 cat_map[cat.id] = existing_cats[key]
-                continue
-            try:
-                nc = await dst.create_category(
-                    name=cat.name,
-                    overwrites=_map_overwrites(cat.overwrites),
-                    reason=f"Clone từ {src.name}",
-                )
-                cat_map[cat.id] = nc
+            else:
+                pending_cats.append((key, cat))
+
+        async def _create_cat_task(key: str, cat: discord.CategoryChannel):
+            async with cat_sem:
+                try:
+                    nc = await dst.create_category(
+                        name=cat.name,
+                        overwrites=_map_overwrites(cat.overwrites),
+                        position=cat.position,
+                        reason=f"Clone từ {src.name}",
+                    )
+                    return key, cat, nc
+                except Exception:
+                    return key, cat, None
+
+        cat_results = await asyncio.gather(*(_create_cat_task(k, c) for k, c in pending_cats))
+        created_cats = 0
+        for key, src_cat, nc in cat_results:
+            if nc is not None:
+                cat_map[src_cat.id] = nc
                 existing_cats[key] = nc
                 created_cats += 1
-                await asyncio.sleep(0.35)
-            except Exception:
-                pass
 
-        # 3) Clone text & voice channels
+        # 3) Clone & đè text/voice channels song song siêu nhanh
         existing_scoped_chs: dict[tuple, discord.abc.GuildChannel] = {}
         existing_global_chs: dict[tuple, discord.abc.GuildChannel] = {}
         for dc in dst.channels:
@@ -382,9 +434,12 @@ class ServerManageCog(commands.Cog):
             existing_scoped_chs[(dc.category_id, kind, cname)] = dc
             existing_global_chs[(kind, cname)] = dc
 
-        created_chs = 0
+        ch_sem = asyncio.Semaphore(8)
         skipped_chs = 0
-        text_pairs: list[tuple[discord.TextChannel, discord.TextChannel]] = []
+        overwrite_tasks = []
+        create_tasks = []
+        empty_check_candidates: list[tuple[discord.TextChannel, discord.TextChannel]] = []
+
         for ch in sorted(src.channels, key=lambda c: c.position):
             if isinstance(ch, discord.CategoryChannel):
                 continue
@@ -403,58 +458,86 @@ class ServerManageCog(commands.Cog):
             existing_ch = existing_scoped_chs.get((parent_id, kind, cname)) or existing_global_chs.get((kind, cname))
             if existing_ch is not None:
                 skipped_chs += 1
-                try:
-                    if isinstance(existing_ch, discord.TextChannel):
-                        await existing_ch.edit(
-                            topic=ch.topic,
-                            slowmode_delay=ch.slowmode_delay,
-                            nsfw=ch.nsfw,
-                            overwrites=ow,
-                            reason=f"Clone đè từ {src.name}",
-                        )
-                        if msg_limit > 0 and await self._is_channel_empty(existing_ch):
-                            text_pairs.append((ch, existing_ch))
-                    elif isinstance(existing_ch, discord.VoiceChannel):
-                        await existing_ch.edit(
-                            bitrate=min(ch.bitrate, dst.bitrate_limit),
-                            user_limit=ch.user_limit,
-                            overwrites=ow,
-                            reason=f"Clone đè từ {src.name}",
-                        )
-                except Exception:
-                    pass
+                if kind == "text" and msg_limit > 0 and isinstance(existing_ch, discord.TextChannel):
+                    empty_check_candidates.append((ch, existing_ch))
+
+                async def _edit_ch(src_c=ch, dst_c=existing_ch, overw=ow):
+                    async with ch_sem:
+                        try:
+                            if isinstance(dst_c, discord.TextChannel):
+                                await dst_c.edit(
+                                    topic=src_c.topic,
+                                    slowmode_delay=src_c.slowmode_delay,
+                                    nsfw=src_c.nsfw,
+                                    overwrites=overw,
+                                    reason=f"Clone đè từ {src.name}",
+                                )
+                            elif isinstance(dst_c, discord.VoiceChannel):
+                                await dst_c.edit(
+                                    bitrate=min(src_c.bitrate, dst.bitrate_limit),
+                                    user_limit=src_c.user_limit,
+                                    overwrites=overw,
+                                    reason=f"Clone đè từ {src.name}",
+                                )
+                        except Exception:
+                            pass
+
+                overwrite_tasks.append(_edit_ch())
                 continue
 
-            try:
-                if kind == "text":
-                    new_ch = await dst.create_text_channel(
-                        name=ch.name,
-                        category=parent,
-                        topic=ch.topic,
-                        slowmode_delay=ch.slowmode_delay,
-                        nsfw=ch.nsfw,
-                        overwrites=ow,
-                        reason=f"Clone từ {src.name}",
-                    )
-                    text_pairs.append((ch, new_ch))
-                    existing_scoped_chs[(parent_id, kind, cname)] = new_ch
-                    existing_global_chs[(kind, cname)] = new_ch
+            async def _create_ch(src_c=ch, ch_kind=kind, par=parent, overw=ow):
+                async with ch_sem:
+                    try:
+                        if ch_kind == "text":
+                            new_ch = await dst.create_text_channel(
+                                name=src_c.name,
+                                category=par,
+                                topic=src_c.topic,
+                                slowmode_delay=src_c.slowmode_delay,
+                                nsfw=src_c.nsfw,
+                                position=src_c.position,
+                                overwrites=overw,
+                                reason=f"Clone từ {src.name}",
+                            )
+                            return src_c, new_ch, True
+                        elif ch_kind == "voice":
+                            new_vc = await dst.create_voice_channel(
+                                name=src_c.name,
+                                category=par,
+                                bitrate=min(src_c.bitrate, dst.bitrate_limit),
+                                user_limit=src_c.user_limit,
+                                position=src_c.position,
+                                overwrites=overw,
+                                reason=f"Clone từ {src.name}",
+                            )
+                            return src_c, new_vc, False
+                    except Exception:
+                        return src_c, None, False
+
+            create_tasks.append(_create_ch())
+
+        if overwrite_tasks:
+            await asyncio.gather(*overwrite_tasks)
+
+        created_chs = 0
+        text_pairs: list[tuple[discord.TextChannel, discord.TextChannel]] = []
+        if create_tasks:
+            ch_results = await asyncio.gather(*create_tasks)
+            for src_c, new_c, is_text in ch_results:
+                if new_c is not None:
                     created_chs += 1
-                elif kind == "voice":
-                    new_vc = await dst.create_voice_channel(
-                        name=ch.name,
-                        category=parent,
-                        bitrate=min(ch.bitrate, dst.bitrate_limit),
-                        user_limit=ch.user_limit,
-                        overwrites=ow,
-                        reason=f"Clone từ {src.name}",
-                    )
-                    existing_scoped_chs[(parent_id, kind, cname)] = new_vc
-                    existing_global_chs[(kind, cname)] = new_vc
-                    created_chs += 1
-                await asyncio.sleep(0.35)
-            except Exception:
-                pass
+                    if is_text:
+                        text_pairs.append((src_c, new_c))
+
+        if empty_check_candidates:
+            async def _check_empty(src_c, dst_c):
+                async with ch_sem:
+                    return (src_c, dst_c) if await self._is_channel_empty(dst_c) else None
+
+            empty_res = await asyncio.gather(*(_check_empty(s, d) for s, d in empty_check_candidates))
+            for pair in empty_res:
+                if pair is not None:
+                    text_pairs.append(pair)
 
         # 4) Clone tin nhắn qua webhook cho các kênh text mới tạo hoặc kênh đang trống
         cloned_msgs = 0
@@ -527,7 +610,7 @@ class ServerManageCog(commands.Cog):
     @commands.command(name="cloneserver", aliases=["clone_server"])
     @commands.guild_only()
     async def cloneserver(self, ctx, source_guild_id: int, msg_limit: int = 50, mode: Optional[str] = None):
-        """(Owner bot) Clone server: chọn giữ kênh cũ & đè hoặc xóa hết & clone mới"""
+        """(Owner bot) Clone server: chọn đè/xóa hết & có/không clone tin nhắn"""
         if not self._is_bot_owner(ctx.author.id):
             return
         src = self.bot.get_guild(source_guild_id)
@@ -539,9 +622,10 @@ class ServerManageCog(commands.Cog):
             return await ctx.send("❌ Bot cần quyền **Administrator** ở server đích để clone!")
 
         if mode is None:
+            limit = max(0, min(msg_limit, 500))
             return await ctx.send(
-                f"Chọn chế độ clone từ **{src.name}** → **{ctx.guild.name}** (tối đa **{max(0, min(msg_limit, 500))}** tin/kênh):",
-                view=ConfirmCloneView(self, ctx.author.id, src, ctx.guild, msg_limit),
+                f"Chọn kiểu clone từ **{src.name}** → **{ctx.guild.name}** (nếu chọn clone tin sẽ lấy tối đa **{limit or 50}** tin/kênh):",
+                view=ConfirmCloneView(self, ctx.author.id, src, ctx.guild, limit),
             )
 
         m = mode.strip().lower()
@@ -553,7 +637,7 @@ class ServerManageCog(commands.Cog):
             return await ctx.send("❌ `mode` không hợp lệ. Dùng `overwrite` (đè) hoặc `wipe` (xóa hết), hoặc bỏ trống để chọn nút.")
 
         msg = await ctx.send(
-            f"⏳ {'Đang xóa hết kênh, danh mục, role cũ và clone mới' if wipe else 'Đang giữ kênh cũ và clone đè'} từ **{src.name}**..."
+            f"⏳ {'Đang xóa nhanh hết kênh, danh mục, role cũ và clone mới' if wipe else 'Đang giữ kênh cũ và clone đè'} từ **{src.name}**..."
         )
         res = await self._execute_and_report(src, ctx.guild, ctx.author, msg, msg_limit, wipe)
         try:
@@ -561,7 +645,7 @@ class ServerManageCog(commands.Cog):
         except Exception:
             pass
 
-    @app_commands.command(name="cloneserver", description="(Bot Owner) Clone server (keep & overwrite, or wipe all channels/roles first)")
+    @app_commands.command(name="cloneserver", description="(Bot Owner) Clone server (choose keep/wipe and with/without messages)")
     @app_commands.choices(
         mode=[
             app_commands.Choice(name="Giữ kênh cũ & Đè (overwrite)", value="overwrite"),
@@ -592,7 +676,7 @@ class ServerManageCog(commands.Cog):
         limit = 50 if msg_limit is None else msg_limit
         if mode is None:
             return await interaction.response.send_message(
-                f"Chọn chế độ clone từ **{src.name}** → **{interaction.guild.name}** (tối đa **{limit}** tin/kênh):",
+                f"Chọn kiểu clone từ **{src.name}** → **{interaction.guild.name}** (nếu chọn clone tin sẽ lấy tối đa **{limit or 50}** tin/kênh):",
                 view=ConfirmCloneView(self, interaction.user.id, src, interaction.guild, limit),
             )
 
