@@ -2,7 +2,38 @@
     "warns": {},
     "warn_limits": {},
     "economy": {
-        "1278867909229285448": 1100
+        "1278867909229285448": 2100
     },
-    "command_history": []
+    "command_history": [
+        {
+            "command": "apply",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/Kg482Pu",
+            "timestamp": 1797242985
+        },
+        {
+            "command": "mailauto",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/7RABHyu",
+            "timestamp": 1797242996
+        },
+        {
+            "command": "apply",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/QPUx3n7",
+            "timestamp": 1797243288
+        }
+    ]
 }
