@@ -31,7 +31,44 @@ def get_prefix(bot_, message):
 
 
 # PREFIX
-bot = commands.Bot(command_prefix=get_prefix, intents=intents, help_command=None, owner_id=OWNER_ID)
+class QuanTraContext(commands.Context):
+    async def send(self, content=None, **kwargs):
+        if self.author and self.command:
+            req_tag = f"Yêu cầu bởi {self.author.name}"
+            embed = kwargs.get("embed")
+            embeds = kwargs.get("embeds")
+
+            if embed is not None and isinstance(embed, discord.Embed):
+                footer_text = embed.footer.text or ""
+                if req_tag not in footer_text:
+                    new_text = f"{footer_text} • {req_tag}" if footer_text else req_tag
+                    icon_url = embed.footer.icon_url or self.author.display_avatar.url
+                    embed.set_footer(text=new_text[:2048], icon_url=icon_url)
+            elif embeds:
+                last_embed = embeds[-1]
+                if isinstance(last_embed, discord.Embed):
+                    footer_text = last_embed.footer.text or ""
+                    if req_tag not in footer_text:
+                        new_text = f"{footer_text} • {req_tag}" if footer_text else req_tag
+                        icon_url = last_embed.footer.icon_url or self.author.display_avatar.url
+                        last_embed.set_footer(text=new_text[:2048], icon_url=icon_url)
+            elif content is not None and isinstance(content, str):
+                if req_tag not in content:
+                    suffix = f"-# {req_tag}" if not content else f"\n-# {req_tag}"
+                    if len(content) + len(suffix) <= 2000:
+                        content = content + suffix
+            elif content is None and (kwargs.get("file") or kwargs.get("files") or kwargs.get("view")):
+                content = f"-# {req_tag}"
+
+        return await super().send(content=content, **kwargs)
+
+
+class QuanTraBot(commands.Bot):
+    async def get_context(self, origin, *, cls=QuanTraContext):
+        return await super().get_context(origin, cls=cls)
+
+
+bot = QuanTraBot(command_prefix=get_prefix, intents=intents, help_command=None, owner_id=OWNER_ID)
 bot.guild_settings = settings_store
 
 # FILE DATA
