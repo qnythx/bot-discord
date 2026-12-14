@@ -1,0 +1,32 @@
+{
+  "1581976513643810958": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "qnyer@proton.me",
+    "subject": "(No Subject)",
+    "message_id": "<V9V9RfKm_ILozX_9RZBTbSy8hOizQGRAPyBTf78oMsS5poMgAHtugFzO0zP3Wk90a8kAvZviB8MJoCbHHAFZvAzanzvmZGAou7GtF0i2DVg=@proton.me>"
+  },
+  "1581976517137661986": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "security@getgitguardian.com",
+    "subject": "[qnythx/bot-discord] Google API Key exposed on GitHub",
+    "message_id": "<20261214014156.6839ed72c154dd3e@getgitguardian.com>"
+  },
+  "1581976521281642537": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "googleplay-noreply@google.com",
+    "subject": "Những thay đổi sắp tới đối với phương thức xác minh giao dịch mua trên Google Play",
+    "message_id": "<ff46459920d3fb14541c79d2aabbe3d51ab50538-20421356-111932044@google.com>"
+  },
+  "1581976524691603499": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "no-reply@adguard-vpn.com",
+    "subject": "Update AdGuard VPN to v2.18.1",
+    "message_id": "<011301a250f78cc1-ccb0fc70-90fa-45cd-876a-7f707a0c472a-000000@eu-west-3.amazonses.com>"
+  },
+  "1581976766921314436": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "mailer-daemon@googlemail.com",
+    "subject": "Delivery Status Notification (Failure)",
+    "message_id": "<6b1fc08a.058d892e.21d331.0df1.GMR@mx.google.com>"
+  }
+}
