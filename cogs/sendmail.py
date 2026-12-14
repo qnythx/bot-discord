@@ -1,6 +1,7 @@
 import asyncio
 import email
 import html
+import io
 import imaplib
 import json
 import os
@@ -90,13 +91,14 @@ def _get_env_account() -> Optional[dict]:
 
 
 def _load_accounts_data() -> dict:
-    data = {"default_email": None, "accounts": []}
+    data = {"default_email": None, "signature": "", "accounts": []}
     if os.path.exists(ACCOUNTS_FILE):
         try:
             with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
                 raw = json.load(f)
             if isinstance(raw, dict):
                 data["default_email"] = raw.get("default_email")
+                data["signature"] = raw.get("signature") or ""
                 if isinstance(raw.get("accounts"), list):
                     data["accounts"] = raw["accounts"]
         except Exception:
@@ -120,6 +122,24 @@ def _load_accounts_data() -> dict:
 def _save_accounts_data(data: dict) -> None:
     with open(ACCOUNTS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def _get_signature() -> str:
+    return (_load_accounts_data().get("signature") or "").strip()
+
+
+def _set_signature(sig: str) -> None:
+    data = _load_accounts_data()
+    data["signature"] = sig.strip()
+    _save_accounts_data(data)
+
+
+def _append_signature(body: str) -> str:
+    sig = _get_signature()
+    clean_body = body.rstrip()
+    if not sig:
+        return clean_body
+    return f"{clean_body}\n\n{sig}" if clean_body else sig
 
 
 def _upsert_account(email_addr: str, password: str, smtp_host: str = "smtp.gmail.com", smtp_port: int = 465) -> dict:
@@ -215,7 +235,6 @@ def _save_reply_cache(discord_msg_id: int, meta: dict) -> None:
         except Exception:
             pass
     cache[str(discord_msg_id)] = meta
-    # Giữ tối đa 500 bản ghi gần nhất để file gọn nhẹ
     if len(cache) > 500:
         keys = list(cache.keys())[-500:]
         cache = {k: cache[k] for k in keys}
@@ -450,6 +469,27 @@ def _poll_account_imap_sync(acc: dict) -> tuple[list[dict], int, int]:
     return inbox_items + spam_items, new_inbox_uid, new_spam_uid
 
 
+def _markdown_to_html(text: str) -> str:
+    escaped = html.escape(text)
+    escaped = re.sub(
+        r"\[([^\]]+)\]\((?:&lt;|<)?((?:https?://|mailto:)[^\s&>\)]+)(?:&gt;|>)?\)",
+        r'<a href="\2" style="color:#6d7cff;text-decoration:underline;">\1</a>',
+        escaped,
+    )
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"__(.+?)__", r"<u>\1</u>", escaped)
+    escaped = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", escaped)
+    lines = []
+    for ln in escaped.splitlines():
+        s = ln.strip()
+        if s and (set(s) <= {"─", "-", "—", "_"}) and len(s) >= 4:
+            lines.append('<hr style="border:none;border-top:2px solid #b5bac1;margin:6px 0;max-width:260px;">')
+        else:
+            lines.append(ln)
+    body_html = "<br>\n".join(lines)
+    return f'<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;">{body_html}</div>'
+
+
 def _send_email_sync(
     to_email: str,
     subject: str,
@@ -467,6 +507,8 @@ def _send_email_sync(
     smtp_host = acc.get("smtp_host") or "smtp.gmail.com"
     smtp_port = int(acc.get("smtp_port") or 465)
 
+    final_body = _append_signature(body)
+
     msg = EmailMessage()
     msg["From"] = smtp_email
     msg["To"] = to_email
@@ -474,7 +516,8 @@ def _send_email_sync(
     if in_reply_to:
         msg["In-Reply-To"] = in_reply_to
         msg["References"] = in_reply_to
-    msg.set_content(body)
+    msg.set_content(final_body)
+    msg.add_alternative(_markdown_to_html(final_body), subtype="html")
 
     for filename, data in attachments or []:
         msg.add_attachment(
@@ -519,8 +562,8 @@ def _build_incoming_email_embed(item: dict) -> discord.Embed:
     cat = item["category"]
     cat_label, color = CATEGORY_META.get(cat, ("📩 Email", discord.Color.blurple()))
     body = (item.get("body") or "").strip()
-    if len(body) > 1200:
-        body = body[:1197] + "..."
+    if len(body) > 3900:
+        body = body[:3880] + "\n... *(đã đính kèm file đầy đủ bên dưới)*"
     if not body:
         body = "*(Không có nội dung văn bản)*"
 
@@ -552,6 +595,7 @@ def _build_panel_embed(bot: commands.Bot) -> discord.Embed:
     acc_data = _load_accounts_data()
     accounts = acc_data.get("accounts") or []
     default_email = acc_data.get("default_email")
+    sig = (acc_data.get("signature") or "").strip()
     cfg = _load_inbox_config()
 
     if accounts:
@@ -563,6 +607,8 @@ def _build_panel_embed(bot: commands.Bot) -> discord.Embed:
         acc_text = "\n".join(acc_lines)
     else:
         acc_text = "🔴 Chưa có email nào — bấm **➕ Thêm Email** để thêm."
+
+    sig_preview = f"🟢 Đang bật:\n```{sig[:180]}```" if sig else "⚪ Chưa cài (bấm **✍️ Chữ ký** để thêm)"
 
     ch_id = cfg.get("default_channel_id")
     if cfg.get("enabled") and ch_id:
@@ -586,6 +632,7 @@ def _build_panel_embed(bot: commands.Bot) -> discord.Embed:
         title="📧 Bảng Điều Khiển Multi-Email (Gửi, Nhận & Reply)",
         description=(
             f"**Danh sách Email ({len(accounts)}):**\n{acc_text}\n\n"
+            f"**✍️ Chữ ký tự động:** {sig_preview}\n"
             f"**Nhận mail tự động:** {inbox_text}\n"
             f"**Chia kênh theo loại:**\n{routes_str}"
         ),
@@ -593,7 +640,7 @@ def _build_panel_embed(bot: commands.Bot) -> discord.Embed:
     )
     if bot.user and bot.user.display_avatar:
         embed.set_thumbnail(url=bot.user.display_avatar.url)
-    embed.set_footer(text="Quán Trà Mail Panel • Hỗ trợ nhiều email & nút Reply trực tiếp")
+    embed.set_footer(text="Quán Trà Mail Panel • Hỗ trợ nhiều email, chữ ký tự động & nút Reply")
     return embed
 
 
@@ -605,6 +652,38 @@ def _is_bot_owner_user(bot: Optional[commands.Bot], user_id: int) -> bool:
     if bot.owner_ids is not None and user_id in bot.owner_ids:
         return True
     return False
+
+
+class SignatureModal(discord.ui.Modal, title="Cài Chữ Ký Email Tự Động"):
+    sig_input = discord.ui.TextInput(
+        label="Chữ ký (để trống để tắt)",
+        style=discord.TextStyle.paragraph,
+        placeholder="----\nHL information\nDiscord: ...",
+        required=False,
+        max_length=1000,
+    )
+
+    def __init__(self, current_sig: str = "", panel_message: Optional[discord.Message] = None):
+        super().__init__()
+        self.panel_message = panel_message
+        if current_sig:
+            self.sig_input.default = current_sig[:1000]
+
+    async def on_submit(self, interaction: discord.Interaction):
+        new_sig = self.sig_input.value.strip()
+        _set_signature(new_sig)
+        if self.panel_message is not None and isinstance(interaction.client, commands.Bot):
+            try:
+                await self.panel_message.edit(embed=_build_panel_embed(interaction.client))
+            except Exception:
+                pass
+        if new_sig:
+            await interaction.response.send_message(
+                f"✅ Đã lưu chữ ký tự động (sẽ tự chèn cuối mỗi email gửi/reply):\n```{new_sig[:500]}```",
+                ephemeral=True,
+            )
+        else:
+            await interaction.response.send_message("🔕 Đã tắt chữ ký email tự động.", ephemeral=True)
 
 
 class MailSetupModal(discord.ui.Modal, title="Thêm / Cập nhật Email (SMTP/IMAP)"):
@@ -664,7 +743,7 @@ class SendMailModal(discord.ui.Modal, title="Gửi Email Mới"):
         max_length=200,
     )
     body = discord.ui.TextInput(
-        label="Nội dung",
+        label="Nội dung (chữ ký tự động gắn ở cuối)",
         style=discord.TextStyle.paragraph,
         placeholder="Nhập nội dung email...",
         required=True,
@@ -701,7 +780,7 @@ class SendMailModal(discord.ui.Modal, title="Gửi Email Mới"):
 
 class ReplyMailModal(discord.ui.Modal, title="Trả Lời Email"):
     body = discord.ui.TextInput(
-        label="Nội dung trả lời",
+        label="Nội dung trả lời (chữ ký tự động gắn cuối)",
         style=discord.TextStyle.paragraph,
         placeholder="Nhập nội dung phản hồi...",
         required=True,
@@ -865,6 +944,14 @@ class MailPanelView(discord.ui.View):
             "Chọn email muốn gỡ khỏi panel:",
             view=SelectAccountView("remove", accounts, interaction.message),
             ephemeral=True,
+        )
+
+    @discord.ui.button(label="✍️ Chữ ký", style=discord.ButtonStyle.secondary, custom_id="sendmail:signature", row=1)
+    async def signature_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self._check_owner(interaction):
+            return await interaction.response.send_message("❌ Chỉ Owner bot mới dùng được.", ephemeral=True)
+        await interaction.response.send_modal(
+            SignatureModal(current_sig=_get_signature(), panel_message=interaction.message)
         )
 
     @discord.ui.button(label="📥 Quét Mail mới", style=discord.ButtonStyle.secondary, custom_id="sendmail:scan", row=1)
@@ -1052,8 +1139,18 @@ class SendMailCog(commands.Cog):
                     if target is None:
                         continue
                     try:
+                        extra_files = []
+                        full_body = (item.get("body") or "").strip()
+                        if len(full_body) > 3900:
+                            extra_files.append(
+                                discord.File(
+                                    io.BytesIO(full_body.encode("utf-8")),
+                                    filename=f"email_{item['uid']}.txt",
+                                )
+                            )
                         sent_msg = await target.send(
                             embed=_build_incoming_email_embed(item),
+                            files=extra_files,
                             view=IncomingMailView(self.bot),
                         )
                         _save_reply_cache(
@@ -1090,6 +1187,22 @@ class SendMailCog(commands.Cog):
     @poll_inbox_task.before_loop
     async def before_poll_inbox(self):
         await self.bot.wait_until_ready()
+
+    @commands.command(name="mailsig", aliases=["signature", "chuky"])
+    async def mailsig(self, ctx, *, sig: Optional[str] = None):
+        """(Owner bot) Cài chữ ký tự động chèn cuối mỗi email. Dùng: t!mailsig [nội_dung | off]"""
+        if not self._is_bot_owner(ctx.author.id):
+            return
+        if sig is None:
+            cur = _get_signature()
+            return await ctx.send(
+                f"✍️ Chữ ký hiện tại:\n```{cur}```" if cur else "⚪ Chưa cài chữ ký. Dùng `t!mailsig <nội_dung>` hoặc bấm **✍️ Chữ ký** trên `t!mailpanel`."
+            )
+        if sig.strip().lower() in ("off", "none", "clear", "xoa"):
+            _set_signature("")
+            return await ctx.send("🔕 Đã tắt chữ ký email tự động.")
+        _set_signature(sig)
+        await ctx.send(f"✅ Đã lưu chữ ký email tự động:\n```{sig.strip()[:1000]}```")
 
     @commands.command(name="mailauto", aliases=["automail", "setupmail"])
     @commands.guild_only()
