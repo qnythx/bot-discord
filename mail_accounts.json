@@ -1,0 +1,15 @@
+{
+  "default_email": "hloc.main@gmail.com",
+  "accounts": [
+    {
+      "email": "hloc.main@gmail.com",
+      "password": "zknftiulswslwpbl",
+      "smtp_host": "smtp.gmail.com",
+      "smtp_port": 465,
+      "imap_host": "imap.gmail.com",
+      "imap_port": 993,
+      "last_inbox_uid": 766,
+      "last_spam_uid": 13
+    }
+  ]
+}
