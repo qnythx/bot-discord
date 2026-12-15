@@ -9,7 +9,7 @@
       "smtp_port": 465,
       "imap_host": "imap.gmail.com",
       "imap_port": 993,
-      "last_inbox_uid": 769,
+      "last_inbox_uid": 770,
       "last_spam_uid": 13
     },
     {
@@ -39,7 +39,7 @@
       "smtp_port": 465,
       "imap_host": "imap.gmail.com",
       "imap_port": 993,
-      "last_inbox_uid": 2,
+      "last_inbox_uid": 3,
       "last_spam_uid": 0
     }
   ]
