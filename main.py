@@ -4,6 +4,8 @@ import json
 import os
 import sys
 import asyncio
+import shutil
+import subprocess
 
 import env_loader
 env_loader.load_env()
@@ -111,6 +113,21 @@ def save_data():
         print(f"Lỗi khi ghi file dữ liệu: {e}")
 
 bot.save_data = save_data
+
+@bot.command(name="wakelock", aliases=["wake"])
+async def toggle_wakelock(ctx, mode: str = "on"):
+    """(Owner) Bật/tắt termux-wake-lock từ xa."""
+    if ctx.author.id != OWNER_ID:
+        return
+    cmd_name = "termux-wake-unlock" if mode.lower() in {"off", "tat", "unlock"} else "termux-wake-lock"
+    if not shutil.which(cmd_name):
+        return await ctx.send(f"⚠️ Không tìm thấy `{cmd_name}` (máy này không phải Termux).")
+    try:
+        subprocess.run([cmd_name], check=False, timeout=5)
+        await ctx.send(f"✅ Đã chạy `{cmd_name}` trên Termux.")
+    except Exception as e:
+        await ctx.send(f"❌ Lỗi chạy `{cmd_name}`: `{e}`")
+
 
 @bot.command(name="restart", aliases=["reboot"])
 async def restart_bot(ctx):
@@ -285,6 +302,12 @@ async def on_ready():
 # KHOI DONG BOT
 
 async def main():
+    if shutil.which("termux-wake-lock"):
+        try:
+            subprocess.run(["termux-wake-lock"], check=False, timeout=5)
+            print("[termux] da tu dong bat termux-wake-lock")
+        except Exception as e:
+            print(f"[termux] loi wake-lock: {e}")
     # Tu dong nap toan bo Cogs trong thu muc cogs khi khoi dong
     if os.path.exists("./cogs"):
         for filename in os.listdir("./cogs"):
