@@ -9,11 +9,158 @@ from discord.ext import commands
 
 GLOBAL_FILE = "globalchat_config.json"
 WEBHOOK_NAME = "QuanTraGlobalChat"
-INVITE_RE = re.compile(r"(?:https?://)?(?:www\.)?(?:discord\.(?:gg|io|me|li)|discordapp\.com/invite|discord\.com/invite)/\S+", re.I)
+DEFAULT_CHANNEL_NAME = "🌐・global-chat"
+INVITE_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?(?:discord\.(?:gg|io|me|li)|discordapp\.com/invite|discord\.com/invite)/\S+",
+    re.I,
+)
+
+
+class GlobalCategorySelect(discord.ui.ChannelSelect):
+    def __init__(self, view: "GlobalChatSetupView"):
+        super().__init__(
+            placeholder="Chọn danh mục để tạo kênh mới (bỏ qua = không danh mục)...",
+            channel_types=[discord.ChannelType.category],
+            min_values=0,
+            max_values=1,
+            row=0,
+        )
+        self.setup_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        if self.values:
+            cat = self.values[0].resolve() or interaction.guild.get_channel(self.values[0].id)
+            self.setup_view.selected_category = cat
+        else:
+            self.setup_view.selected_category = None
+        await interaction.response.edit_message(embed=self.setup_view.build_embed(), view=self.setup_view)
+
+
+class GlobalExistingChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self, view: "GlobalChatSetupView"):
+        super().__init__(
+            placeholder="Hoặc chọn 1 kênh text có sẵn để gắn luôn...",
+            channel_types=[discord.ChannelType.text],
+            min_values=1,
+            max_values=1,
+            row=1,
+        )
+        self.setup_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        ch = self.values[0].resolve() or interaction.guild.get_channel(self.values[0].id)
+        if not isinstance(ch, discord.TextChannel):
+            return await interaction.response.send_message("❌ Kênh không hợp lệ.", ephemeral=True)
+        await self.setup_view.activate_channel(interaction, ch)
+
+
+class GlobalChatSetupView(discord.ui.View):
+    def __init__(self, cog: "GlobalChatCog", author_id: int, guild: discord.Guild):
+        super().__init__(timeout=300)
+        self.cog = cog
+        self.author_id = author_id
+        self.guild = guild
+        self.selected_category: Optional[discord.CategoryChannel] = None
+
+        self.add_item(GlobalCategorySelect(self))
+        self.add_item(GlobalExistingChannelSelect(self))
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if self.cog._is_owner(interaction.user.id):
+            return True
+        if interaction.user.id == self.author_id and (
+            interaction.user.guild_permissions.manage_guild or interaction.user.guild_permissions.administrator
+        ):
+            return True
+        await interaction.response.send_message("❌ Chỉ người gọi lệnh (có quyền Quản lý Server) mới bấm được.", ephemeral=True)
+        return False
+
+    def build_embed(self) -> discord.Embed:
+        cur_id = self.cog.channels.get(str(self.guild.id))
+        cur_txt = f"🟢 Đang nối tại <#{cur_id}>" if cur_id else "🔴 Chưa kết nối"
+        cat_txt = self.selected_category.name if self.selected_category else "Không có danh mục (tạo ngoài)"
+
+        embed = discord.Embed(
+            title="🌐 Setup Global Chat",
+            color=discord.Color.blurple(),
+        )
+        embed.add_field(name="Trạng thái hiện tại", value=cur_txt, inline=False)
+        embed.add_field(name="Danh mục tạo kênh mới", value=f"`{cat_txt}`", inline=False)
+        embed.add_field(
+            name="Mạng Global Chat",
+            value=f"Hiện có **{len(self.cog.channels)}** server đang kết nối.",
+            inline=False,
+        )
+        embed.set_footer(text="Chọn danh mục rồi bấm Tạo & Bật ngay, hoặc chọn kênh có sẵn ở menu thứ 2.")
+        return embed
+
+    async def activate_channel(self, interaction: discord.Interaction, channel: discord.TextChannel):
+        if not self.guild.me.guild_permissions.manage_webhooks:
+            return await interaction.response.send_message(
+                "❌ Bot thiếu quyền **Quản lý Webhook (Manage Webhooks)**.",
+                ephemeral=True,
+            )
+        wh = await self.cog._get_webhook(channel)
+        if wh is None:
+            return await interaction.response.send_message(
+                f"❌ Không tạo được Webhook trong {channel.mention}.",
+                ephemeral=True,
+            )
+        self.cog.channels[str(self.guild.id)] = channel.id
+        self.cog._save()
+        await interaction.response.edit_message(
+            content=f"✅ Đã bật **Global Chat** tại {channel.mention} (Tổng `{len(self.cog.channels)}` server đang nối)!",
+            embed=self.build_embed(),
+            view=self,
+        )
+
+    @discord.ui.button(label="Tạo & Bật ngay", style=discord.ButtonStyle.success, emoji="🚀", row=2)
+    async def btn_create_and_enable(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.guild.me.guild_permissions.manage_channels or not self.guild.me.guild_permissions.manage_webhooks:
+            return await interaction.response.send_message(
+                "❌ Bot cần quyền **Quản lý Kênh** và **Quản lý Webhook**.",
+                ephemeral=True,
+            )
+
+        existing = discord.utils.find(
+            lambda c: "global-chat" in c.name.lower() or "global chat" in c.name.lower(),
+            self.guild.text_channels,
+        )
+        if existing is not None and (self.selected_category is None or existing.category_id == self.selected_category.id):
+            return await self.activate_channel(interaction, existing)
+
+        try:
+            ch = await self.guild.create_text_channel(
+                name=DEFAULT_CHANNEL_NAME,
+                category=self.selected_category,
+                topic="🌐 Global Chat — Nhắn tin liên server cùng Quán Trà",
+                reason=f"Setup Global Chat bởi {interaction.user}",
+            )
+        except discord.HTTPException as e:
+            return await interaction.response.send_message(f"❌ Không tạo được kênh: `{e}`", ephemeral=True)
+
+        await self.activate_channel(interaction, ch)
+
+    @discord.ui.button(label="Tạo ngoài (Không danh mục)", style=discord.ButtonStyle.primary, emoji="🌐", row=2)
+    async def btn_create_nocat(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.selected_category = None
+        await self.btn_create_and_enable(interaction, button)
+
+    @discord.ui.button(label="Tắt Global Chat", style=discord.ButtonStyle.danger, emoji="🛑", row=2)
+    async def btn_disable(self, interaction: discord.Interaction, button: discord.ui.Button):
+        removed = self.cog.channels.pop(str(self.guild.id), None)
+        if not removed:
+            return await interaction.response.send_message("ℹ️ Server này chưa bật Global Chat.", ephemeral=True)
+        self.cog._save()
+        await interaction.response.edit_message(
+            content=f"🛑 Đã tắt **Global Chat** ở <#{removed}>.",
+            embed=self.build_embed(),
+            view=self,
+        )
 
 
 class GlobalChatCog(commands.Cog, name="GlobalChat"):
-    """Chat liên server (Global Chat) qua Webhook với chống ping và chống invite."""
+    """Chat liên server (Global Chat) qua Webhook với menu tự setup."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -78,40 +225,48 @@ class GlobalChatCog(commands.Cog, name="GlobalChat"):
 
     @commands.group(name="globalchat", aliases=["global", "gc"], invoke_without_command=True)
     async def globalchat_group(self, ctx: commands.Context):
-        """Xem trạng thái Global Chat của server và hướng dẫn."""
+        """Mở menu tự setup Global Chat cho server."""
         if not ctx.guild:
             return await ctx.send("❌ Lệnh này chỉ dùng trong server thôi nha.")
-        ch_id = self.channels.get(str(ctx.guild.id))
-        status = f"🟢 Đang bật tại <#{ch_id}>" if ch_id else "🔴 Chưa bật"
-        await ctx.send(
-            f"🌐 **Global Chat** ({status} • Tổng `{len(self.channels)}` server đang nối):\n"
-            f"• `t!globalchat set [#kênh]` — Gắn kênh Global Chat\n"
-            f"• `t!globalchat off` — Tắt Global Chat cho server này\n"
-            f"• `t!globalchat list` — Xem các server đang tham gia"
-        )
+        if not self._can_manage(ctx):
+            ch_id = self.channels.get(str(ctx.guild.id))
+            status = f"🟢 Đang bật tại <#{ch_id}>" if ch_id else "🔴 Chưa bật"
+            return await ctx.send(f"🌐 **Global Chat** ({status} • Tổng `{len(self.channels)}` server đang nối).")
+        view = GlobalChatSetupView(self, ctx.author.id, ctx.guild)
+        await ctx.send(embed=view.build_embed(), view=view)
+
+    @globalchat_group.command(name="setup", aliases=["menu"])
+    async def gc_setup(self, ctx: commands.Context):
+        """Mở menu chọn danh mục / kênh để tự tạo và bật Global Chat."""
+        if not self._can_manage(ctx):
+            return await ctx.send("❌ Mày cần quyền **Quản lý Server** mới setup được Global Chat.")
+        if not ctx.guild:
+            return await ctx.send("❌ Lệnh này chỉ dùng trong server.")
+        view = GlobalChatSetupView(self, ctx.author.id, ctx.guild)
+        await ctx.send(embed=view.build_embed(), view=view)
 
     @globalchat_group.command(name="set", aliases=["on", "enable", "add"])
     async def gc_set(self, ctx: commands.Context, channel: Optional[discord.TextChannel] = None):
-        """Gắn kênh Global Chat cho server hiện tại."""
+        """Gắn nhanh kênh có sẵn vào Global Chat (bỏ trống sẽ tự mở menu setup)."""
         if not self._can_manage(ctx):
             return await ctx.send("❌ Mày cần quyền **Quản lý Server** mới cài được Global Chat.")
         if not ctx.guild:
             return await ctx.send("❌ Lệnh này chỉ dùng trong server.")
+        if channel is None:
+            view = GlobalChatSetupView(self, ctx.author.id, ctx.guild)
+            return await ctx.send(embed=view.build_embed(), view=view)
 
-        target = channel or ctx.channel
-        if not isinstance(target, discord.TextChannel):
-            return await ctx.send("❌ Hãy chọn 1 kênh text hợp lệ.")
         if not ctx.guild.me.guild_permissions.manage_webhooks:
             return await ctx.send("❌ Bot thiếu quyền **Quản lý Webhook (Manage Webhooks)**.")
 
-        wh = await self._get_webhook(target)
+        wh = await self._get_webhook(channel)
         if wh is None:
-            return await ctx.send(f"❌ Không tạo được Webhook trong {target.mention}.")
+            return await ctx.send(f"❌ Không tạo được Webhook trong {channel.mention}.")
 
-        self.channels[str(ctx.guild.id)] = target.id
+        self.channels[str(ctx.guild.id)] = channel.id
         self._save()
         await ctx.send(
-            f"✅ Đã kết nối {target.mention} vào mạng **Global Chat**! "
+            f"✅ Đã kết nối {channel.mention} vào mạng **Global Chat**! "
             f"(Hiện có **{len(self.channels)}** server đang nối với nhau)"
         )
 
@@ -173,7 +328,6 @@ class GlobalChatCog(commands.Cog, name="GlobalChat"):
         if not src_ch_id or message.channel.id != src_ch_id:
             return
 
-        # Bỏ qua nếu là lệnh bot
         prefixes = ["t!"]
         if hasattr(self.bot, "guild_settings"):
             prefixes = self.bot.guild_settings.get_prefixes(message.guild.id)
