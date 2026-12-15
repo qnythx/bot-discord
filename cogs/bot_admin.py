@@ -7,6 +7,7 @@ import shutil
 import time
 
 import discord
+import env_loader
 from discord.ext import commands
 
 BOT_ADMIN_FILE = "bot_admin_data.json"
@@ -280,6 +281,53 @@ class BotAdminCog(commands.Cog):
             lines.append(f"• <@{uid}> (`{uid}`) — {exp_s} | {info.get('reason', '')}")
         self.save()
         await ctx.send("🚫 **Danh sách Bot Ban:**\n" + ("\n".join(lines) if lines else "Trống."))
+
+
+    @commands.command(name="loadenv", aliases=["reloadenv", "envload"])
+    async def cmd_loadenv(self, ctx):
+        """(Owner) Nạp lại file .env (hoặc đính kèm file .env mới để cập nhật)."""
+        if not self._is_owner(ctx.author.id):
+            return
+        if ctx.message.attachments:
+            att = ctx.message.attachments[0]
+            data = await att.read()
+            with open(".env", "wb") as f:
+                f.write(data)
+            try:
+                await ctx.message.delete()
+            except discord.HTTPException:
+                pass
+        count = env_loader.load_env(".env", override=True)
+        await ctx.send(f"✅ Đã nạp lại `.env` (**{count}** biến môi trường đang hoạt động).")
+
+    @commands.command(name="setenv")
+    async def cmd_setenv(self, ctx, key: str, *, value: str):
+        """(Owner) Thêm hoặc sửa 1 biến trong .env (tự xóa tin nhắn lệnh để bảo mật)."""
+        if not self._is_owner(ctx.author.id):
+            return
+        env_loader.set_env_var(key, value.strip(), ".env")
+        try:
+            await ctx.message.delete()
+        except discord.HTTPException:
+            pass
+        await ctx.send(f"✅ Đã lưu và nạp biến `{key.strip()}` vào `.env` (tin nhắn chứa giá trị đã được ẩn/xóa nếu có quyền).")
+
+    @commands.command(name="envlist", aliases=["envs", "getenvs"])
+    async def cmd_envlist(self, ctx):
+        """(Owner) Kiểm tra các key đang có trong .env (không hiện giá trị bí mật)."""
+        if not self._is_owner(ctx.author.id):
+            return
+        if not os.path.exists(".env"):
+            return await ctx.send("⚠️ Chưa có file `.env`. Dùng `t!setenv <KEY> <VALUE>` hoặc gửi file `.env` kèm `t!loadenv`.")
+        keys = []
+        with open(".env", "r", encoding="utf-8") as f:
+            for raw in f:
+                s = raw.strip()
+                if s and not s.startswith("#") and "=" in s:
+                    k = s.split("=", 1)[0].strip()
+                    val = os.environ.get(k, "")
+                    keys.append(f"• `{k}`: {'🟢 đã nạp' if val else '⚪ trống'}")
+        await ctx.send("🔑 **Các biến trong `.env`:**\n" + ("\n".join(keys[:30]) if keys else "Trống."))
 
 
 async def setup(bot):
