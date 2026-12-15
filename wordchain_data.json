@@ -20,16 +20,17 @@
   "1563217537980833822": {
     "enabled": true,
     "channel_id": 1581311598700527676,
-    "last_word": "cặc trai",
-    "last_user": 1278867909229285448,
+    "last_word": "trai bao",
+    "last_user": 1483497882148540438,
     "used": [
       "xin chào",
       "chào cặc",
-      "cặc trai"
+      "cặc trai",
+      "trai bao"
     ],
     "scores": {
       "1278867909229285448": 11,
-      "1483497882148540438": 9
+      "1483497882148540438": 10
     },
     "lang": "vi"
   },
