@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import datetime
 import io
 import json
@@ -15,6 +16,7 @@ except ImportError:
     genai = None
 
 STUDY_FILE = "study_data.json"
+STUDY_FILES_DIR = "study_files"
 DEFAULT_SUBJECTS = [
     "Toán", "Ngữ văn", "Tiếng Anh", "KHTN", "Vật lí", "Hóa học", "Sinh học",
     "Lịch sử & Địa lí", "Lịch sử", "Địa lí", "GDCD", "Tin học", "Công nghệ",
@@ -67,6 +69,7 @@ class AddDocModal(discord.ui.Modal, title="📄 Lưu tài liệu / bài học"):
                 "kind": kind,
                 "link": self.doc_link.value.strip(),
                 "content": self.doc_content.value.strip(),
+                "local_files": [],
                 "date": _today_str(),
             },
         )
@@ -171,9 +174,9 @@ class DocSelect(discord.ui.Select):
     def __init__(self, view: "StudyHubView", docs: list[dict]):
         options = [
             discord.SelectOption(
-                label=d["title"][:90],
-                description=f"{d['subject']} • {d['term']} • {d['date']}"[:95],
-                value=d["id"],
+                label=str(d["title"])[:90],
+                description=f"{d.get('subject', 'Khác')} • {d.get('term', '')} • {d.get('date', '')}"[:95],
+                value=str(d["id"]),
             )
             for d in docs[:25]
         ]
@@ -183,23 +186,40 @@ class DocSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         doc_id = self.values[0]
         udata = self.hub.cog.get_user_data(self.hub.user_id)
-        doc = discord.utils.get(udata["docs"], id=doc_id)
+        doc = discord.utils.find(lambda d: str(d.get("id")) == str(doc_id), udata["docs"])
         if not doc:
             return await interaction.response.send_message("❌ Không tìm thấy tài liệu này.", ephemeral=True)
 
-        self.hub.selected_doc_id = doc_id
+        self.hub.selected_doc_id = str(doc_id)
         emb = discord.Embed(
             title=f"📄 {doc['title']}",
             description=(doc.get("content") or "*Không có nội dung text*")[:4000],
             color=discord.Color.blurple(),
         )
-        emb.add_field(name="Phân loại", value=f"`{doc['subject']}` • `{doc['term']}` • `{doc['exam']}` • `{doc['kind']}`", inline=False)
+        emb.add_field(
+            name="Phân loại",
+            value=f"`{doc.get('subject', 'Khác')}` • `{doc.get('term', '')}` • `{doc.get('exam', '')}` • `{doc.get('kind', '')}`",
+            inline=False,
+        )
         if doc.get("link"):
             emb.add_field(name="Link / Tệp", value=doc["link"], inline=False)
             if any(doc["link"].lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".webp", ".gif")):
                 emb.set_image(url=doc["link"])
-        emb.set_footer(text=f"Ngày lưu: {doc['date']} • ID: {doc['id']}")
-        await interaction.response.send_message(embed=emb, ephemeral=True)
+
+        files_to_send: list[discord.File] = []
+        for fpath in doc.get("local_files", []):
+            if os.path.exists(fpath):
+                fname = os.path.basename(fpath)
+                files_to_send.append(discord.File(fpath, filename=fname))
+                if any(fname.lower().endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".webp", ".gif")) and not emb.image.url:
+                    emb.set_image(url=f"attachment://{fname}")
+
+        emb.set_footer(text=f"Ngày lưu: {doc.get('date', '')} • ID: {doc['id']}")
+        if files_to_send:
+            await interaction.response.defer(ephemeral=True)
+            await interaction.followup.send(embed=emb, files=files_to_send[:10], ephemeral=True)
+        else:
+            await interaction.response.send_message(embed=emb, ephemeral=True)
 
 
 class StudyHubView(discord.ui.View):
@@ -227,10 +247,11 @@ class StudyHubView(discord.ui.View):
         q = self.search_query.lower()
         return [
             d for d in docs
-            if q in d.get("title", "").lower()
-            or q in d.get("subject", "").lower()
-            or q in d.get("content", "").lower()
-            or q in d.get("kind", "").lower()
+            if q in str(d.get("title", "")).lower()
+            or q in str(d.get("subject", "")).lower()
+            or q in str(d.get("content", "")).lower()
+            or q in str(d.get("kind", "")).lower()
+            or q in str(d.get("exam", "")).lower()
         ]
 
     def build_embed(self) -> discord.Embed:
@@ -246,11 +267,13 @@ class StudyHubView(discord.ui.View):
             else:
                 emb.description = f"Tổng số tài liệu đã lưu: **{len(docs)}**\n\n"
             if not docs:
-                emb.description += "*Chưa có tài liệu nào. Bấm `➕ Lưu tài liệu` hoặc dùng `t!study add` kèm ảnh vở ghi!*"
+                emb.description += "*Chưa có tài liệu nào. Bấm `➕ Lưu tài liệu`, dùng `t!study add` hoặc `t!study import` file `shared_studyhub-full.json`!*"
             else:
                 lines = []
                 for d in docs[:8]:
-                    lines.append(f"• **{d['title']}** (`{d['subject']}` • `{d['exam']}` • `{d['date']}`)")
+                    f_cnt = len(d.get("local_files", []))
+                    f_tag = f" 📎{f_cnt}" if f_cnt else ""
+                    lines.append(f"• **{d['title']}**{f_tag} (`{d.get('subject', 'Khác')}` • `{d.get('exam', '')}` • `{d.get('date', '')}`)")
                 emb.description += "\n".join(lines)
             return emb
 
@@ -290,7 +313,6 @@ class StudyHubView(discord.ui.View):
             emb.add_field(name="✅ Việc cần làm", value=todo_txt, inline=False)
             return emb
 
-        # settings
         emb = discord.Embed(
             title="⚙️ Study Hub — Cài đặt",
             description=(
@@ -300,8 +322,8 @@ class StudyHubView(discord.ui.View):
             color=discord.Color.dark_teal(),
         )
         emb.add_field(
-            name="💾 Sao lưu & Khôi phục",
-            value="Bấm `📤 Xuất JSON` để tải file backup về máy, hoặc gửi file `.json` kèm `t!study import` để nhập lại.",
+            name="💾 Đồng bộ & Sao lưu",
+            value="Gửi file `shared_studyhub-full.json` kèm `t!study import` để đồng bộ toàn bộ tài liệu + ảnh vở từ app sang bot, hoặc bấm `📤 Xuất JSON` để sao lưu.",
             inline=False,
         )
         return emb
@@ -309,7 +331,6 @@ class StudyHubView(discord.ui.View):
     def refresh_components(self):
         self.clear_items()
 
-        # Row 0: 4 main tabs
         tabs = [
             ("docs", "Tài liệu", "📄"),
             ("ai", "AI", "🤖"),
@@ -318,7 +339,7 @@ class StudyHubView(discord.ui.View):
         ]
         for key, label, emo in tabs:
             style = discord.ButtonStyle.primary if self.tab == key else discord.ButtonStyle.secondary
-            btn = discord.ui.Button(label=label, emoji=emo, style=style, row=0)
+            btn = discord.Button(label=label, emoji=emo, style=style, row=0) if False else discord.ui.Button(label=label, emoji=emo, style=style, row=0)
             btn.callback = self._make_tab_cb(key)
             self.add_item(btn)
 
@@ -399,7 +420,7 @@ class StudyHubView(discord.ui.View):
         if not docs:
             return await interaction.response.send_message("❌ Không có tài liệu nào để xóa.", ephemeral=True)
         target = docs[0]
-        udata["docs"] = [d for d in udata["docs"] if d["id"] != target["id"]]
+        udata["docs"] = [d for d in udata["docs"] if str(d.get("id")) != str(target["id"])]
         self.cog.save()
         self.refresh_components()
         await interaction.response.edit_message(embed=self.build_embed(), view=self)
@@ -556,18 +577,117 @@ class StudyCog(commands.Cog, name="Study"):
             client = genai.Client(api_key=api_key)
             resp = await asyncio.to_thread(
                 client.models.generate_content,
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=prompt,
             )
             return (resp.text or "").strip() or "⚠️ Gemini không trả về nội dung."
         except Exception as e:
             return f"❌ Lỗi Gemini AI: `{e}`"
 
+    def _import_payload(self, user_id: int, payload: dict) -> tuple[int, int]:
+        """Hỗ trợ nhập cả định dạng bot lẫn định dạng shared_studyhub-full.json của app."""
+        udata = self.get_user_data(user_id)
+        existing_ids = {str(d.get("id")) for d in udata["docs"]}
+        added_docs = 0
+        saved_files = 0
+
+        # Định dạng Study Hub App: {"data": {...}, "files": {...}}
+        app_data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        files_blob = payload.get("files") if isinstance(payload.get("files"), dict) else {}
+
+        for s in app_data.get("subs", []):
+            if isinstance(s, str) and s.strip() and s.strip() not in udata["subjects"]:
+                udata["subjects"].append(s.strip())
+
+        for s in app_data.get("subjects", []):
+            if isinstance(s, str) and s.strip() and s.strip() not in udata["subjects"]:
+                udata["subjects"].append(s.strip())
+
+        user_dir = os.path.join(STUDY_FILES_DIR, str(user_id))
+        os.makedirs(user_dir, exist_ok=True)
+
+        for d in app_data.get("docs", []):
+            if not isinstance(d, dict):
+                continue
+            title = str(d.get("t") or d.get("title") or "").strip()
+            if not title:
+                continue
+            doc_id = str(d.get("id") or uuid.uuid4().hex[:8])
+
+            local_paths: list[str] = []
+            for fref in d.get("files", []):
+                if not isinstance(fref, dict):
+                    continue
+                fid = str(fref.get("id", ""))
+                finfo = files_blob.get(fid)
+                if isinstance(finfo, dict) and finfo.get("b64"):
+                    safe_name = os.path.basename(str(finfo.get("name") or f"{fid}.webp"))
+                    out_path = os.path.join(user_dir, f"{fid}_{safe_name}")
+                    try:
+                        with open(out_path, "wb") as wf:
+                            wf.write(base64.b64decode(finfo["b64"]))
+                        local_paths.append(out_path)
+                        saved_files += 1
+                    except Exception:
+                        pass
+
+            doc_obj = {
+                "id": doc_id,
+                "title": title[:120],
+                "subject": str(d.get("sub") or d.get("subject") or "Khác"),
+                "term": str(d.get("hk") or d.get("term") or "Học kì 1"),
+                "exam": str(d.get("exam") or "Thường xuyên"),
+                "kind": str(d.get("type") or d.get("kind") or "Tự luận"),
+                "link": str(d.get("link") or ""),
+                "content": str(d.get("note") or d.get("content") or ""),
+                "local_files": local_paths or d.get("local_files", []),
+                "date": str(d.get("date") or _today_str()),
+            }
+            if doc_id in existing_ids:
+                for idx, old in enumerate(udata["docs"]):
+                    if str(old.get("id")) == doc_id:
+                        udata["docs"][idx] = doc_obj
+                        break
+            else:
+                udata["docs"].append(doc_obj)
+                existing_ids.add(doc_id)
+                added_docs += 1
+
+        raw_cards = app_data.get("cards", []) + app_data.get("flashcards", [])
+        for fc in raw_cards:
+            if not isinstance(fc, dict):
+                continue
+            front = str(fc.get("front") or fc.get("f") or "").strip()
+            back = str(fc.get("back") or fc.get("b") or "").strip()
+            if front and back:
+                udata["flashcards"].append({"front": front, "back": back})
+
+        for td in app_data.get("todos", []):
+            if not isinstance(td, dict):
+                continue
+            text = str(td.get("text") or td.get("t") or "").strip()
+            if text:
+                udata["todos"].append({"text": text, "done": bool(td.get("done", False))})
+
+        self.save()
+        return added_docs, saved_files
+
     @commands.group(name="study", aliases=["studyhub", "hoc"], invoke_without_command=True)
     async def study_group(self, ctx: commands.Context):
         """Mở bảng Study Hub (Tài liệu, AI, Pomodoro, Flashcard, Việc cần làm)."""
         view = StudyHubView(self, ctx.author.id)
         await ctx.send(embed=view.build_embed(), view=view)
+
+    def _decode_sync_text(self, raw_text: str) -> dict:
+        text = raw_text.strip()
+        try:
+            return json.loads(text)
+        except Exception:
+            pass
+        # Hỗ trợ mã chữ Base64 từ nút "Sao chép mã" trong app Study Hub
+        padded = text + "=" * (-len(text) % 4)
+        decoded = base64.b64decode(padded).decode("utf-8")
+        return json.loads(decoded)
 
     @study_group.command(name="add")
     async def study_add(self, ctx: commands.Context, *, payload: str):
@@ -577,6 +697,21 @@ class StudyCog(commands.Cog, name="Study"):
         subject = parts[1] if len(parts) > 1 and parts[1] else "Khác"
         content = parts[2] if len(parts) > 2 else ""
         link = ctx.message.attachments[0].url if ctx.message.attachments else ""
+
+        local_files: list[str] = []
+        if ctx.message.attachments:
+            user_dir = os.path.join(STUDY_FILES_DIR, str(ctx.author.id))
+            os.makedirs(user_dir, exist_ok=True)
+            for att in ctx.message.attachments:
+                safe_name = os.path.basename(att.filename or f"{uuid.uuid4().hex[:8]}.bin")
+                out_path = os.path.join(user_dir, f"{uuid.uuid4().hex[:6]}_{safe_name}")
+                try:
+                    data_bytes = await att.read()
+                    with open(out_path, "wb") as wf:
+                        wf.write(data_bytes)
+                    local_files.append(out_path)
+                except Exception:
+                    pass
 
         udata = self.get_user_data(ctx.author.id)
         udata["docs"].insert(
@@ -590,11 +725,12 @@ class StudyCog(commands.Cog, name="Study"):
                 "kind": "Tự luận",
                 "link": link,
                 "content": content,
+                "local_files": local_files,
                 "date": _today_str(),
             },
         )
         self.save()
-        await ctx.send(f"✅ Đã lưu tài liệu **{title}** (`{subject}`)" + (" kèm ảnh/tệp!" if link else "."))
+        await ctx.send(f"✅ Đã lưu tài liệu **{title}** (`{subject}`)" + (f" kèm {len(local_files)} ảnh/tệp!" if local_files else "."))
 
     @study_group.command(name="ai")
     async def study_ai(self, ctx: commands.Context, *, payload: str):
@@ -612,38 +748,42 @@ class StudyCog(commands.Cog, name="Study"):
         else:
             await msg.edit(content=res)
 
-    @study_group.command(name="import")
-    async def study_import(self, ctx: commands.Context):
-        """Nhập file JSON backup vào Study Hub (đính kèm file .json)."""
-        if not ctx.message.attachments:
-            return await ctx.send("❌ Hãy gửi kèm file `.json` khi gõ `t!study import`.")
+    @study_group.command(name="import", aliases=["sync", "dongbo"])
+    async def study_import(self, ctx: commands.Context, *, raw_text: str = ""):
+        """Đồng bộ qua file JSON, reply tin nhắn, hoặc dán mã chữ từ nút 'Sao chép mã'."""
+        target_att = ctx.message.attachments[0] if ctx.message.attachments else None
+        text_source = raw_text.strip()
+
+        if not target_att and not text_source and ctx.message.reference:
+            ref_msg = ctx.message.reference.resolved
+            if isinstance(ref_msg, discord.Message):
+                if ref_msg.attachments:
+                    target_att = ref_msg.attachments[0]
+                elif ref_msg.content:
+                    text_source = ref_msg.content.strip()
+
+        if not target_att and not text_source:
+            return await ctx.send(
+                "❌ Gửi kèm file `.json`, reply tin nhắn chứa file/mã, hoặc dán thẳng mã chữ sau lệnh:\n"
+                "`t!study import <mã từ nút Sao chép mã>`"
+            )
+
         try:
-            raw = await ctx.message.attachments[0].read()
-            imported = json.loads(raw.decode("utf-8"))
+            if target_att:
+                raw = await target_att.read()
+                imported = self._decode_sync_text(raw.decode("utf-8"))
+            else:
+                imported = self._decode_sync_text(text_source)
         except Exception as e:
-            return await ctx.send(f"❌ File JSON không hợp lệ: `{e}`")
+            return await ctx.send(f"❌ Dữ liệu đồng bộ không hợp lệ: `{e}`")
 
-        udata = self.get_user_data(ctx.author.id)
-        added_docs = 0
-        for d in imported.get("docs", []):
-            if isinstance(d, dict) and d.get("title"):
-                d.setdefault("id", uuid.uuid4().hex[:8])
-                d.setdefault("subject", "Khác")
-                d.setdefault("term", "Học kì 1")
-                d.setdefault("exam", "Thường xuyên")
-                d.setdefault("kind", "Tự luận")
-                d.setdefault("date", _today_str())
-                udata["docs"].append(d)
-                added_docs += 1
-        for fc in imported.get("flashcards", []):
-            if isinstance(fc, dict) and fc.get("front") and fc.get("back"):
-                udata["flashcards"].append(fc)
-        for td in imported.get("todos", []):
-            if isinstance(td, dict) and td.get("text"):
-                udata["todos"].append(td)
-
-        self.save()
-        await ctx.send(f"✅ Đã gộp xong dữ liệu vào Study Hub (thêm **{added_docs}** tài liệu).")
+        added_docs, saved_files = self._import_payload(ctx.author.id, imported)
+        await ctx.send(
+            f"✅ Đã đồng bộ xong dữ liệu Study Hub!\n"
+            f"• Tài liệu mới thêm: **{added_docs}**\n"
+            f"• Ảnh/tệp giải mã & lưu: **{saved_files}**\n"
+            f"Gõ `t!study` để xem đầy đủ tài liệu và ảnh vở nha!"
+        )
 
 
 async def setup(bot: commands.Bot):
