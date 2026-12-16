@@ -1,0 +1,82 @@
+{
+  "1278867909229285448": {
+    "docs": [
+      {
+        "id": "1797340000001",
+        "title": "Christmas Vocabulary (Tiếng Anh)",
+        "subject": "Tiếng Anh",
+        "term": "Học kì 1",
+        "exam": "Giáng sinh",
+        "kind": "Từ vựng",
+        "link": "",
+        "content": "Nhân vật & Biểu tượng:\n- Santa Claus / Father Christmas: Ông già Noel\n- Reindeer: Tuần lộc\n- Elf (elves): Yêu tinh\n- Snowman: Người tuyết\n- Sleigh: Xe trượt tuyết\n- Wreath: Vòng nguyệt quế\n\nTrang trí & Quà tặng:\n- Christmas tree: Cây thông Noel\n- Ornament / Bauble: Đồ trang trí / quả châu\n- Tinsel: Dây kim tuyến\n- Fairy lights / String lights: Dây đèn nháy\n- Stocking: Tất treo Giáng sinh\n- Gift / Present: Món quà\n- Ribbon: Ruy băng\n\nKhông khí & Lời chúc:\n- Christmas Eve: Đêm Giáng sinh (24/12)\n- Snowflake: Bông tuyết\n- Festive: Rộn ràng, không khí lễ hội\n- Carol: Bài hát Giáng sinh\n- Merry Christmas: Giáng sinh vui vẻ\n- Season's greetings: Lời chúc mùa lễ hội",
+        "local_files": [],
+        "date": "2026-12-15"
+      },
+      {
+        "id": "1796996229821",
+        "title": "Tự luận Sinh",
+        "subject": "Sinh học",
+        "term": "Học kì 1",
+        "exam": "Cuối kì",
+        "kind": "Tự luận",
+        "link": "",
+        "content": "Tự luận môn Sinh ôn thi cuối ho1",
+        "local_files": [
+          "study_files/1278867909229285448/1796996229926_f9196d71a57f4a84b0bc2ce148f43c4c.webp"
+        ],
+        "date": "2026-12-11"
+      },
+      {
+        "id": "1796996167209",
+        "title": "Tự luận Vật Lý",
+        "subject": "Vật lí",
+        "term": "Học kì 1",
+        "exam": "Cuối kì",
+        "kind": "Tự luận",
+        "link": "",
+        "content": "Tự luận môn Vật Lý ôn thi cuối hk1",
+        "local_files": [
+          "study_files/1278867909229285448/1796996167317_8eb069df5972463286bb791c7f90d40d.webp"
+        ],
+        "date": "2026-12-11"
+      },
+      {
+        "id": "1796991458024",
+        "title": "Tự luận hóa",
+        "subject": "Hóa học",
+        "term": "Học kì 1",
+        "exam": "Cuối kì",
+        "kind": "Tự luận",
+        "link": "",
+        "content": "Tự luận môn Hóa ÔN THI KHTN CUỐI KÌ 1",
+        "local_files": [
+          "study_files/1278867909229285448/1796991458167_90174aa4360145c2a4b7894a56d87f0c.webp"
+        ],
+        "date": "2026-12-11"
+      }
+    ],
+    "flashcards": [],
+    "todos": [],
+    "subjects": [
+      "Toán",
+      "Ngữ văn",
+      "Tiếng Anh",
+      "KHTN",
+      "Vật lí",
+      "Hóa học",
+      "Sinh học",
+      "Lịch sử & Địa lí",
+      "Lịch sử",
+      "Địa lí",
+      "GDCD",
+      "Tin học",
+      "Công nghệ",
+      "Âm nhạc",
+      "Mỹ thuật",
+      "Giáo dục thể chất",
+      "Hoạt động trải nghiệm",
+      "Khác"
+    ]
+  }
+}
