@@ -130,5 +130,23 @@
     "from_email": "em@em1.cloudflare.com",
     "subject": "Updates to our Terms and Privacy Policy",
     "message_id": "<91.EB.56686.4EC512B6@i-063a73f5527672d90.mta1vrest.sd.prd.sparkpost>"
+  },
+  "1582451502776062073": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "security@getgitguardian.com",
+    "subject": "[qnythx/bot-discord] SMTP credentials exposed on GitHub",
+    "message_id": "<20261215173652.3e784de3923b05ad@getgitguardian.com>"
+  },
+  "1582523518799585281": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "security@getgitguardian.com",
+    "subject": "[qnythx/bot-discord] SMTP credentials exposed on GitHub",
+    "message_id": "<20261215222306.1c13a0595abd36bb@getgitguardian.com>"
+  },
+  "1582594811431620701": {
+    "account_email": "hloc.main@gmail.com",
+    "from_email": "News@InsideApple.Apple.com",
+    "subject": "⏱ Quà phút chót, nhận là yêu.",
+    "message_id": "<2102477035.10854113.1797390359189@InsideApple.Apple.com>"
   }
 }
