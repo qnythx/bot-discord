@@ -2,7 +2,7 @@
     "warns": {},
     "warn_limits": {},
     "economy": {
-        "1278867909229285448": 491100
+        "1278867909229285448": 509100
     },
     "command_history": [
         {
@@ -164,6 +164,36 @@
             "guild_name": "/secret*thx",
             "invite_url": "https://discord.gg/JK9pfEX",
             "timestamp": 1797422761
+        },
+        {
+            "command": "help",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1424789522843173037,
+            "guild_name": "/secret*thx",
+            "invite_url": "https://discord.gg/DXYM4b5",
+            "timestamp": 1797501980
+        },
+        {
+            "command": "resetnoitu",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/K4t3Rqs",
+            "timestamp": 1797502851
+        },
+        {
+            "command": "resetnoitu",
+            "prefix": "t!",
+            "user_id": 1278867909229285448,
+            "user_name": "qnythx",
+            "guild_id": 1563217537980833822,
+            "guild_name": "STAR LIGHT",
+            "invite_url": "https://discord.gg/9MECDY9",
+            "timestamp": 1797502916
         }
     ]
 }
