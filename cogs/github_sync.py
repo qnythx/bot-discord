@@ -15,9 +15,133 @@ from discord.ext import commands, tasks
 GH_CONFIG_FILE = "github_config.json"
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Không push file nhạy cảm chứa token/cookie lên GitHub
-SKIP_FILES = {"github_config.json", "cookies.txt", ".env"}
-SKIP_PREFIXES = ("cookies", ".pip_tmp", ".audio_cache", "__pycache__", "music", ".git")
+# Không push file nhạy cảm (token, SMTP/email, cookie, webhook, mật khẩu...) lên GitHub
+ALLOW_FILES = {".gitignore", ".env.example"}
+
+SKIP_FILES = {
+    "github_config.json",
+    "cookies.txt",
+    "cookies.json",
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".env.backup",
+    "mail_accounts.json",
+    "mail_inbox_config.json",
+    "mail_reply_cache.json",
+    "smtp_config.json",
+    "email_config.json",
+    "mail_config.json",
+    "announce_webhooks.json",
+    "tokens.json",
+    "secrets.json",
+    "credentials.json",
+    "auth.json",
+    "get-pip.py",
+}
+
+SKIP_PREFIXES = (
+    "cookies",
+    ".env",
+    ".pip_tmp",
+    ".audio_cache",
+    "__pycache__",
+    "music",
+    ".git",
+    "mail_",
+    "smtp_",
+    "secret",
+    "token",
+    "cred",
+    "auth_",
+    "study_files",
+    "bottt",
+)
+
+SKIP_EXTENSIONS = (
+    ".pyc",
+    ".tmp",
+    ".log",
+    ".bak",
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".crt",
+    ".cert",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+    ".zip",
+    ".rar",
+    ".7z",
+    ".tar",
+    ".gz",
+)
+
+# Các mẫu chuỗi bí mật sẽ tự động che trước khi đẩy lên GitHub (bao gồm cả log lỗi)
+_SECRET_ASSIGN_KEYS = (
+    r"BOT_TOKEN|DISCORD_TOKEN|GEMINI_API_KEY|OPENAI_API_KEY|GITHUB_TOKEN|"
+    r"SPOTIFY_CLIENT_SECRET|CLIENT_SECRET|SECRET_KEY|API_KEY|"
+    r"SMTP_PASS(?:WORD)?|EMAIL_PASS(?:WORD)?|MAIL_PASS(?:WORD)?|APP_PASS(?:WORD)?"
+)
+
+_REDACT_PATTERNS: list[tuple[re.Pattern, str]] = [
+    # Gán biến trong Python: KEY = "value" hoặc KEY = 'value'
+    (
+        re.compile(rf'(?i)\b({_SECRET_ASSIGN_KEYS})\s*=\s*(["\'])(?!YOUR_|REDACTED)(.+?)\2'),
+        r'\1 = \2[REDACTED]\2',
+    ),
+    # JSON key-value: "key": "value"
+    (
+        re.compile(rf'(?i)"({_SECRET_ASSIGN_KEYS})"\s*:\s*"(?!YOUR_|REDACTED)([^"]+)"'),
+        r'"\1": "[REDACTED]"',
+    ),
+    # Discord Bot Token
+    (
+        re.compile(r'\b[MN][A-Za-z\d]{23,28}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,}\b'),
+        "[REDACTED_DISCORD_TOKEN]",
+    ),
+    # GitHub Token
+    (
+        re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{22,})\b'),
+        "[REDACTED_GITHUB_TOKEN]",
+    ),
+    # Google / Gemini API Key
+    (
+        re.compile(r'\bAIza[0-9A-Za-z_-]{35}\b'),
+        "[REDACTED_GOOGLE_API_KEY]",
+    ),
+    # OpenAI / sk- style API Key
+    (
+        re.compile(r'\bsk-[A-Za-z0-9_-]{20,}\b'),
+        "[REDACTED_API_KEY]",
+    ),
+    # Discord Webhook URL
+    (
+        re.compile(r'https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]+'),
+        "[REDACTED_WEBHOOK_URL]",
+    ),
+]
+
+
+def _is_sensitive_name(fname: str) -> bool:
+    low = fname.lower()
+    if low in ALLOW_FILES:
+        return False
+    if low in SKIP_FILES:
+        return True
+    if low.startswith(SKIP_PREFIXES):
+        return True
+    if low.endswith(SKIP_EXTENSIONS):
+        return True
+    return False
+
+
+def _sanitize_text(text: str) -> str:
+    for pattern, repl in _REDACT_PATTERNS:
+        text = pattern.sub(repl, text)
+    return text
 
 
 class GitHubSyncCog(commands.Cog):
@@ -78,7 +202,12 @@ class GitHubSyncCog(commands.Cog):
             "User-Agent": "QuanTraBot",
         }
         sha = None
-        async with self._http.get(api_url, params={"ref": self.branch}, headers=headers, timeout=aiohttp.ClientTimeout(total=12)) as r:
+        async with self._http.get(
+            api_url,
+            params={"ref": self.branch},
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=12),
+        ) as r:
             if r.status == 200:
                 data = await r.json()
                 sha = data.get("sha")
@@ -96,43 +225,50 @@ class GitHubSyncCog(commands.Cog):
         if sha:
             payload["sha"] = sha
 
-        async with self._http.put(api_url, json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=20)) as r:
+        async with self._http.put(
+            api_url,
+            json=payload,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as r:
             if r.status in (200, 201):
                 return True, "updated"
             body = await r.text()
             return False, f"HTTP {r.status}: {body[:180]}"
 
-    def _collect_project_files(self) -> list[tuple[str, str]]:
+    def _collect_project_files(self) -> tuple[list[tuple[str, str]], int]:
         collected = []
+        skipped_cnt = 0
         for root, dirs, files in os.walk(ROOT_DIR):
-            dirs[:] = [d for d in dirs if not d.startswith(SKIP_PREFIXES) and d != ".git"]
+            dirs[:] = [
+                d for d in dirs
+                if not d.lower().startswith(SKIP_PREFIXES) and d != ".git"
+            ]
             for fname in files:
-                if fname in SKIP_FILES or fname.startswith(SKIP_PREFIXES) or fname.endswith((".pyc", ".tmp")):
+                if _is_sensitive_name(fname):
+                    skipped_cnt += 1
                     continue
-                if not fname.endswith((".py", ".json", ".txt", ".md")) and fname not in (".gitignore", ".env.example"):
+                low = fname.lower()
+                if not low.endswith((".py", ".json", ".txt", ".md")) and low not in ALLOW_FILES:
                     continue
                 full = os.path.join(root, fname)
                 rel = os.path.relpath(full, ROOT_DIR).replace("\\", "/")
                 collected.append((rel, full))
-        return collected
+        return collected, skipped_cnt
 
-    async def run_full_backup(self, reason: str = "Auto backup") -> tuple[int, int, str]:
+    async def run_full_backup(self, reason: str = "Auto backup") -> tuple[int, int, int, str]:
         if not self._configured():
-            return 0, 0, "Chưa cấu hình GitHub (`t!ghsetup <owner/repo> <branch> <token>`)."
-        files = self._collect_project_files()
+            return 0, 0, 0, "Chưa cấu hình GitHub (`t!ghsetup <owner/repo> <branch> <token>`)."
+        files, skipped_cnt = self._collect_project_files()
         ok_cnt, err_cnt, last_err = 0, 0, ""
         ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         for rel, full in files:
             try:
                 with open(full, "rb") as f:
                     data = f.read()
-                if rel.endswith(".py"):
+                if rel.lower().endswith((".py", ".json", ".txt", ".md")):
                     text = data.decode("utf-8", errors="ignore")
-                    text = re.sub(
-                        r'BOT_TOKEN\s*=\s*["\'][^"\']+["\']',
-                        'BOT_TOKEN = "YOUR_DISCORD_BOT_TOKEN_HERE"',
-                        text,
-                    )
+                    text = _sanitize_text(text)
                     data = text.encode("utf-8")
                 ok, info = await self._gh_put_file(rel, data, f"{reason}: {rel} ({ts})")
                 if ok:
@@ -143,7 +279,7 @@ class GitHubSyncCog(commands.Cog):
             except Exception as e:
                 err_cnt += 1
                 last_err = f"{rel}: {e}"
-        return ok_cnt, err_cnt, last_err
+        return ok_cnt, err_cnt, skipped_cnt, last_err
 
     @tasks.loop(hours=6)
     async def auto_backup_loop(self):
@@ -159,14 +295,20 @@ class GitHubSyncCog(commands.Cog):
         if not self._configured():
             return
         # Chỉ ghi các lỗi code thực sự (bỏ qua lỗi nhập thiếu tham số / cooldown)
-        ignored = (commands.CommandNotFound, commands.CommandOnCooldown, commands.MissingRequiredArgument, commands.BadArgument, commands.MissingPermissions)
+        ignored = (
+            commands.CommandNotFound,
+            commands.CommandOnCooldown,
+            commands.MissingRequiredArgument,
+            commands.BadArgument,
+            commands.MissingPermissions,
+        )
         if isinstance(error, ignored):
             return
 
         now = datetime.datetime.now(datetime.timezone.utc)
         date_str = now.strftime("%Y-%m-%d")
         rel_path = f"errors/error_{date_str}.log"
-        tb_text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+        tb_text = _sanitize_text("".join(traceback.format_exception(type(error), error, error.__traceback__)))
         entry = (
             f"\n[{now.isoformat()}] cmd={getattr(ctx.command, 'name', '?')} "
             f"user={ctx.author} ({ctx.author.id}) guild={getattr(ctx.guild, 'id', 'DM')}\n{tb_text}\n"
@@ -175,14 +317,23 @@ class GitHubSyncCog(commands.Cog):
         # Lấy nội dung log cũ trên GitHub (nếu có) để nối thêm
         existing = ""
         api_url = f"https://api.github.com/repos/{self.repo}/contents/{rel_path}"
-        headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json", "User-Agent": "QuanTraBot"}
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "QuanTraBot",
+        }
         try:
-            async with self._http.get(api_url, params={"ref": self.branch}, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as r:
+            async with self._http.get(
+                api_url,
+                params={"ref": self.branch},
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as r:
                 if r.status == 200:
                     data = await r.json()
                     if data.get("encoding") == "base64":
                         existing = base64.b64decode(data.get("content", "")).decode("utf-8", errors="ignore")
-            new_content = (existing + entry)[-90000:]
+            new_content = _sanitize_text((existing + entry)[-90000:])
             await self._gh_put_file(rel_path, new_content.encode("utf-8"), f"Log error {getattr(ctx.command, 'name', '')}")
         except Exception:
             pass
@@ -206,25 +357,28 @@ class GitHubSyncCog(commands.Cog):
 
     @commands.command(name="ghbackup", aliases=["backupgh"])
     async def ghbackup(self, ctx):
-        """(Owner bot) Đẩy toàn bộ code & dữ liệu bot lên GitHub ngay lập tức"""
+        """(Owner bot) Đẩy code & dữ liệu an toàn lên GitHub (bỏ qua SMTP, token, cookie, webhook)"""
         if not self._is_owner(ctx.author.id):
             return
-        msg = await ctx.send("⏳ Đang backup toàn bộ file bot lên GitHub...")
-        ok, err, last_err = await self.run_full_backup("Manual backup")
+        msg = await ctx.send("⏳ Đang backup file an toàn lên GitHub (tự bỏ qua SMTP/token/cookie/webhook)...")
+        ok, err, skipped, last_err = await self.run_full_backup("Manual backup")
         if ok == 0 and last_err and "Chưa cấu hình" in last_err:
             return await msg.edit(content=f"❌ {last_err}")
-        text = f"✅ Backup GitHub hoàn tất (`{self.repo}`): **{ok}** file thành công, **{err}** lỗi."
+        text = (
+            f"✅ Backup GitHub hoàn tất (`{self.repo}`): **{ok}** file thành công, "
+            f"**{skipped}** file nhạy cảm/bỏ qua, **{err}** lỗi."
+        )
         if last_err:
             text += f"\nLỗi gần nhất: `{last_err}`"
         await msg.edit(content=text)
 
-    @app_commands.command(name="ghbackup", description="(Bot Owner) Backup all bot files to configured GitHub repository")
+    @app_commands.command(name="ghbackup", description="(Bot Owner) Backup safe bot files to GitHub (skips secrets/SMTP/tokens)")
     async def slash_ghbackup(self, interaction: discord.Interaction):
         if not self._is_owner(interaction.user.id):
             return await interaction.response.send_message("❌ Bot Owner only.", ephemeral=True)
         await interaction.response.defer(ephemeral=True)
-        ok, err, last_err = await self.run_full_backup("Slash backup")
-        text = f"✅ Backup GitHub (`{self.repo}`): **{ok}** ok, **{err}** errors."
+        ok, err, skipped, last_err = await self.run_full_backup("Slash backup")
+        text = f"✅ Backup GitHub (`{self.repo}`): **{ok}** ok, **{skipped}** skipped, **{err}** errors."
         if last_err:
             text += f"\nLast error: `{last_err}`"
         await interaction.followup.send(text, ephemeral=True)
