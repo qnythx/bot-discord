@@ -1,0 +1,24 @@
+
+[2026-12-18T17:42:33.847875+00:00] cmd=apply user=qnythx (1278867909229285448) guild=1424789522843173037
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 266, in wrapped
+    ret = await coro(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/storage/emulated/0/quantra/cogs/code.py", line 264, in apply_update
+    await self.bot.load_extension(ext)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 1038, in load_extension
+    raise errors.ExtensionNotFound(name)
+discord.ext.commands.errors.ExtensionNotFound: Extension 'cogs.Github_Sync' could not be loaded or found.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 1376, in invoke
+    await ctx.command.invoke(ctx)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 1064, in invoke
+    await injected(*ctx.args, **ctx.kwargs)  # type: ignore
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 275, in wrapped
+    raise CommandInvokeError(exc) from exc
+discord.ext.commands.errors.CommandInvokeError: Command raised an exception: ExtensionNotFound: Extension 'cogs.Github_Sync' could not be loaded or found.
+
