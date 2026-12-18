@@ -15,28 +15,16 @@ from discord.ext import commands, tasks
 GH_CONFIG_FILE = "github_config.json"
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Không push file nhạy cảm (token, SMTP/email, cookie, webhook, mật khẩu...) lên GitHub
+# Không push file nhạy cảm (JSON, token, SMTP/email, cookie, webhook, mật khẩu...) lên GitHub
 ALLOW_FILES = {".gitignore", ".env.example"}
 
 SKIP_FILES = {
     "github_config.json",
     "cookies.txt",
-    "cookies.json",
     ".env",
     ".env.local",
     ".env.production",
     ".env.backup",
-    "mail_accounts.json",
-    "mail_inbox_config.json",
-    "mail_reply_cache.json",
-    "smtp_config.json",
-    "email_config.json",
-    "mail_config.json",
-    "announce_webhooks.json",
-    "tokens.json",
-    "secrets.json",
-    "credentials.json",
-    "auth.json",
     "get-pip.py",
 }
 
@@ -59,6 +47,7 @@ SKIP_PREFIXES = (
 )
 
 SKIP_EXTENSIONS = (
+    ".json",
     ".pyc",
     ".tmp",
     ".log",
@@ -92,7 +81,7 @@ _REDACT_PATTERNS: list[tuple[re.Pattern, str]] = [
         re.compile(rf'(?i)\b({_SECRET_ASSIGN_KEYS})\s*=\s*(["\'])(?!YOUR_|REDACTED)(.+?)\2'),
         r'\1 = \2[REDACTED]\2',
     ),
-    # JSON key-value: "key": "value"
+    # Key-value kiểu JSON/dict: "key": "value"
     (
         re.compile(rf'(?i)"({_SECRET_ASSIGN_KEYS})"\s*:\s*"(?!YOUR_|REDACTED)([^"]+)"'),
         r'"\1": "[REDACTED]"',
@@ -249,7 +238,8 @@ class GitHubSyncCog(commands.Cog):
                     skipped_cnt += 1
                     continue
                 low = fname.lower()
-                if not low.endswith((".py", ".json", ".txt", ".md")) and low not in ALLOW_FILES:
+                # Chỉ backup mã nguồn và tài liệu (bỏ qua hoàn toàn .json)
+                if not low.endswith((".py", ".txt", ".md")) and low not in ALLOW_FILES:
                     continue
                 full = os.path.join(root, fname)
                 rel = os.path.relpath(full, ROOT_DIR).replace("\\", "/")
@@ -266,7 +256,7 @@ class GitHubSyncCog(commands.Cog):
             try:
                 with open(full, "rb") as f:
                     data = f.read()
-                if rel.lower().endswith((".py", ".json", ".txt", ".md")):
+                if rel.lower().endswith((".py", ".txt", ".md")):
                     text = data.decode("utf-8", errors="ignore")
                     text = _sanitize_text(text)
                     data = text.encode("utf-8")
@@ -357,22 +347,22 @@ class GitHubSyncCog(commands.Cog):
 
     @commands.command(name="ghbackup", aliases=["backupgh"])
     async def ghbackup(self, ctx):
-        """(Owner bot) Đẩy code & dữ liệu an toàn lên GitHub (bỏ qua SMTP, token, cookie, webhook)"""
+        """(Owner bot) Đẩy code an toàn lên GitHub (bỏ qua toàn bộ .json, SMTP, token, cookie)"""
         if not self._is_owner(ctx.author.id):
             return
-        msg = await ctx.send("⏳ Đang backup file an toàn lên GitHub (tự bỏ qua SMTP/token/cookie/webhook)...")
+        msg = await ctx.send("⏳ Đang backup code lên GitHub (bỏ qua toàn bộ `.json`, SMTP, token, cookie)...")
         ok, err, skipped, last_err = await self.run_full_backup("Manual backup")
         if ok == 0 and last_err and "Chưa cấu hình" in last_err:
             return await msg.edit(content=f"❌ {last_err}")
         text = (
             f"✅ Backup GitHub hoàn tất (`{self.repo}`): **{ok}** file thành công, "
-            f"**{skipped}** file nhạy cảm/bỏ qua, **{err}** lỗi."
+            f"**{skipped}** file bỏ qua, **{err}** lỗi."
         )
         if last_err:
             text += f"\nLỗi gần nhất: `{last_err}`"
         await msg.edit(content=text)
 
-    @app_commands.command(name="ghbackup", description="(Bot Owner) Backup safe bot files to GitHub (skips secrets/SMTP/tokens)")
+    @app_commands.command(name="ghbackup", description="(Bot Owner) Backup safe bot code to GitHub (skips all JSON/SMTP/tokens)")
     async def slash_ghbackup(self, interaction: discord.Interaction):
         if not self._is_owner(interaction.user.id):
             return await interaction.response.send_message("❌ Bot Owner only.", ephemeral=True)
