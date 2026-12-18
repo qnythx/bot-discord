@@ -70,3 +70,40 @@ Traceback (most recent call last):
     raise CommandInvokeError(exc) from exc
 discord.ext.commands.errors.CommandInvokeError: Command raised an exception: ExtensionNotFound: Extension 'cogs.Github_Sync' could not be loaded or found.
 
+
+[2026-12-18T17:46:19.460298+00:00] cmd=apply user=qnythx (1278867909229285448) guild=1424789522843173037
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 974, in _load_from_module_spec
+    await setup(self)
+  File "/storage/emulated/0/quantra/cogs/Github_Sync_1.py", line 378, in setup
+    await bot.add_cog(GitHubSyncCog(bot))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 804, in add_cog
+    raise discord.ClientException(f'Cog named {cog_name!r} already loaded')
+discord.errors.ClientException: Cog named 'GitHubSyncCog' already loaded
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 266, in wrapped
+    ret = await coro(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/storage/emulated/0/quantra/cogs/code.py", line 264, in apply_update
+    await self.bot.load_extension(ext)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 1040, in load_extension
+    await self._load_from_module_spec(spec, name)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 979, in _load_from_module_spec
+    raise errors.ExtensionFailed(key, e) from e
+discord.ext.commands.errors.ExtensionFailed: Extension 'cogs.Github_Sync_1' raised an error: ClientException: Cog named 'GitHubSyncCog' already loaded
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/bot.py", line 1376, in invoke
+    await ctx.command.invoke(ctx)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 1064, in invoke
+    await injected(*ctx.args, **ctx.kwargs)  # type: ignore
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/discord/ext/commands/core.py", line 275, in wrapped
+    raise CommandInvokeError(exc) from exc
+discord.ext.commands.errors.CommandInvokeError: Command raised an exception: ExtensionFailed: Extension 'cogs.Github_Sync_1' raised an error: ClientException: Cog named 'GitHubSyncCog' already loaded
+
