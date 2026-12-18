@@ -181,15 +181,18 @@ class GitHubSyncCog(commands.Cog):
     def _configured(self) -> bool:
         return bool(self.repo and self.token and "/" in self.repo)
 
-    async def _gh_put_file(self, rel_path: str, content_bytes: bytes, message: str):
-        if not self._http or not self._configured():
-            return False, "Chưa cấu hình GitHub"
-        api_url = f"https://api.github.com/repos/{self.repo}/contents/{rel_path}"
-        headers = {
+    def _headers(self) -> dict[str, str]:
+        return {
             "Authorization": f"Bearer {self.token}",
             "Accept": "application/vnd.github+json",
             "User-Agent": "QuanTraBot",
         }
+
+    async def _gh_put_file(self, rel_path: str, content_bytes: bytes, message: str):
+        if not self._http or not self._configured():
+            return False, "Chưa cấu hình GitHub"
+        api_url = f"https://api.github.com/repos/{self.repo}/contents/{rel_path}"
+        headers = self._headers()
         sha = None
         async with self._http.get(
             api_url,
@@ -224,6 +227,78 @@ class GitHubSyncCog(commands.Cog):
                 return True, "updated"
             body = await r.text()
             return False, f"HTTP {r.status}: {body[:180]}"
+
+    async def _gh_delete_file(self, rel_path: str, sha: str, message: str):
+        if not self._http or not self._configured():
+            return False, "Chưa cấu hình GitHub"
+        api_url = f"https://api.github.com/repos/{self.repo}/contents/{rel_path}"
+        payload = {
+            "message": message,
+            "sha": sha,
+            "branch": self.branch,
+        }
+        async with self._http.delete(
+            api_url,
+            json=payload,
+            headers=self._headers(),
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as r:
+            if r.status in (200, 204):
+                return True, "deleted"
+            body = await r.text()
+            return False, f"HTTP {r.status}: {body[:180]}"
+
+    async def delete_all_json_on_github(self) -> tuple[int, int, str, list[str]]:
+        if not self._http or not self._configured():
+            return 0, 0, "Chưa cấu hình GitHub (`t!ghsetup <owner/repo> <branch> <token>`).", []
+
+        tree_url = f"https://api.github.com/repos/{self.repo}/git/trees/{self.branch}"
+        async with self._http.get(
+            tree_url,
+            params={"recursive": "1"},
+            headers=self._headers(),
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as r:
+            if r.status != 200:
+                body = await r.text()
+                return 0, 1, f"Không đọc được danh sách file trên GitHub (HTTP {r.status}): {body[:180]}", []
+            data = await r.json()
+
+        json_items = [
+            item for item in data.get("tree", [])
+            if item.get("type") == "blob"
+            and item.get("path", "").lower().endswith(".json")
+            and item.get("sha")
+        ]
+        if not json_items:
+            return 0, 0, "", []
+
+        ok_cnt = 0
+        err_cnt = 0
+        last_err = ""
+        deleted_paths: list[str] = []
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+        for item in json_items:
+            rel_path = item["path"]
+            sha = item["sha"]
+            try:
+                ok, info = await self._gh_delete_file(
+                    rel_path,
+                    sha,
+                    f"Remove JSON file: {rel_path} ({ts})",
+                )
+                if ok:
+                    ok_cnt += 1
+                    deleted_paths.append(rel_path)
+                else:
+                    err_cnt += 1
+                    last_err = f"{rel_path}: {info}"
+            except Exception as e:
+                err_cnt += 1
+                last_err = f"{rel_path}: {e}"
+
+        return ok_cnt, err_cnt, last_err, deleted_paths
 
     def _collect_project_files(self) -> tuple[list[tuple[str, str]], int]:
         collected = []
@@ -307,11 +382,7 @@ class GitHubSyncCog(commands.Cog):
         # Lấy nội dung log cũ trên GitHub (nếu có) để nối thêm
         existing = ""
         api_url = f"https://api.github.com/repos/{self.repo}/contents/{rel_path}"
-        headers = {
-            "Authorization": f"Bearer {self.token}",
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "QuanTraBot",
-        }
+        headers = self._headers()
         try:
             async with self._http.get(
                 api_url,
@@ -362,6 +433,27 @@ class GitHubSyncCog(commands.Cog):
             text += f"\nLỗi gần nhất: `{last_err}`"
         await msg.edit(content=text)
 
+    @commands.command(name="ghcleanjson", aliases=["ghdeljson", "ghclean"])
+    async def ghcleanjson(self, ctx):
+        """(Owner bot) Xóa toàn bộ file .json trên nhánh hiện tại của repo GitHub"""
+        if not self._is_owner(ctx.author.id):
+            return
+        msg = await ctx.send(f"⏳ Đang quét và xóa toàn bộ file `.json` trên `{self.repo}` (`{self.branch}`)...")
+        ok, err, last_err, deleted = await self.delete_all_json_on_github()
+        if ok == 0 and err == 0 and not last_err:
+            return await msg.edit(content=f"✅ Không tìm thấy file `.json` nào trên `{self.repo}` (`{self.branch}`).")
+        if ok == 0 and last_err and "Chưa cấu hình" in last_err:
+            return await msg.edit(content=f"❌ {last_err}")
+        text = f"🗑️ Đã xóa **{ok}** file `.json` khỏi `{self.repo}` (`{self.branch}`), **{err}** lỗi."
+        if deleted:
+            preview = ", ".join(f"`{p}`" for p in deleted[:15])
+            if len(deleted) > 15:
+                preview += f" ... (+{len(deleted) - 15})"
+            text += f"\nĐã xóa: {preview}"
+        if last_err:
+            text += f"\nLỗi gần nhất: `{last_err}`"
+        await msg.edit(content=text)
+
     @app_commands.command(name="ghbackup", description="(Bot Owner) Backup safe bot code to GitHub (skips all JSON/SMTP/tokens)")
     async def slash_ghbackup(self, interaction: discord.Interaction):
         if not self._is_owner(interaction.user.id):
@@ -369,6 +461,19 @@ class GitHubSyncCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         ok, err, skipped, last_err = await self.run_full_backup("Slash backup")
         text = f"✅ Backup GitHub (`{self.repo}`): **{ok}** ok, **{skipped}** skipped, **{err}** errors."
+        if last_err:
+            text += f"\nLast error: `{last_err}`"
+        await interaction.followup.send(text, ephemeral=True)
+
+    @app_commands.command(name="ghcleanjson", description="(Bot Owner) Delete all .json files from the GitHub repository")
+    async def slash_ghcleanjson(self, interaction: discord.Interaction):
+        if not self._is_owner(interaction.user.id):
+            return await interaction.response.send_message("❌ Bot Owner only.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        ok, err, last_err, _ = await self.delete_all_json_on_github()
+        if ok == 0 and err == 0 and not last_err:
+            return await interaction.followup.send(f"✅ No `.json` files found on `{self.repo}` (`{self.branch}`).", ephemeral=True)
+        text = f"🗑️ Deleted **{ok}** `.json` files from `{self.repo}` (`{self.branch}`), **{err}** errors."
         if last_err:
             text += f"\nLast error: `{last_err}`"
         await interaction.followup.send(text, ephemeral=True)
