@@ -233,6 +233,22 @@ DASHBOARD_HTML = r"""<!doctype html>
     backdrop-filter:blur(14px) saturate(160%);
     -webkit-backdrop-filter:blur(14px) saturate(160%);
   }
+
+  .feat-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .feat-subbtn{padding:7px 14px;border-radius:999px;font-size:.82rem;font-weight:600;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:var(--text)}
+  .feat-subbtn.active{background:linear-gradient(135deg,#6366f1,#3b82f6);border-color:rgba(255,255,255,0.3);color:#fff}
+  .cmd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:10px}
+  .cmd-card{background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:6px}
+  .cmd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+  .cmd-name{font-family:ui-monospace,monospace;font-size:.86rem;font-weight:700;color:#c7d2fe;word-break:break-word}
+  .cmd-cog{font-size:.68rem;padding:2px 7px;border-radius:999px;background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(99,102,241,0.3);white-space:nowrap}
+  .cmd-desc{font-size:.76rem;color:var(--muted);line-height:1.35}
+  .cmd-alias{font-size:.7rem;color:#93c5fd;font-family:ui-monospace,monospace}
+  .json-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .json-chip{padding:5px 10px;border-radius:10px;font-size:.75rem;font-family:ui-monospace,monospace;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:var(--text);cursor:pointer}
+  .json-chip.active{background:rgba(59,130,246,0.28);border-color:#60a5fa;color:#fff}
+  .json-chip.locked{opacity:.55;cursor:not-allowed}
+
 </style>
 </head>
 <body>
@@ -250,6 +266,7 @@ DASHBOARD_HTML = r"""<!doctype html>
     <div class="nav-pill" id="navPill"></div>
     <button class="dock-btn active" data-tab="overview" onclick="openTab('overview',this)"><span class="ic">📊</span><span>Tổng quan</span></button>
     <button class="dock-btn" data-tab="manage" onclick="openTab('manage',this)"><span class="ic">🛠️</span><span>Quản lý Bot</span></button>
+    <button class="dock-btn" data-tab="features" onclick="openTab('features',this)"><span class="ic">✨</span><span>Tính năng</span></button>
     <button class="dock-btn" data-tab="tools" onclick="openTab('tools',this)"><span class="ic">🧰</span><span>Lệnh & Tìm User</span></button>
     <button class="dock-btn" data-tab="termux" onclick="openTab('termux',this)"><span class="ic">💻</span><span>Termux</span></button>
     <button class="dock-btn" data-tab="servers" onclick="openTab('servers',this)"><span class="ic">🏠</span><span>Server & Tin nhắn</span></button>
@@ -387,6 +404,64 @@ DASHBOARD_HTML = r"""<!doctype html>
   </div>
 </div>
 
+<!-- FEATURES: ALL BOT COMMANDS & JSON CONFIGS -->
+<div class="pane" id="pane-features">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <h3 style="margin:0">✨ Tất cả tính năng của Bot</h3>
+      <span class="badge" id="featStats">Đang chờ tải...</span>
+    </div>
+    <div class="feat-subtabs">
+      <button class="feat-subbtn active" id="subBtnCmds" onclick="switchFeatSub('cmds')">🧩 Tất cả Lệnh & Cog</button>
+      <button class="feat-subbtn" id="subBtnJson" onclick="switchFeatSub('json')">📁 Cấu hình JSON (json/)</button>
+    </div>
+
+    <!-- SUB: COMMANDS -->
+    <div id="featSubCmds">
+      <div class="card" style="background:rgba(15,23,42,0.55);margin-bottom:10px">
+        <div class="row" style="margin:0;align-items:center">
+          <input id="quickCmdIn" placeholder="Chọn lệnh bên dưới hoặc gõ lệnh (vd: status, pin, ship @a @b, help)..." style="flex:2;min-width:200px">
+          <input id="quickCmdCh" placeholder="Channel ID (tuỳ chọn)" style="flex:1;min-width:140px">
+          <label style="display:flex;align-items:center;gap:5px;font-size:.78rem;white-space:nowrap">
+            <input type="checkbox" id="quickCmdReal" style="width:auto"> Gửi thật ra Discord
+          </label>
+          <button onclick="runQuickCmd()">▶ Chạy</button>
+        </div>
+        <pre id="quickCmdOut" style="display:none;margin:8px 0 0;max-height:220px;overflow:auto;font-size:.78rem"></pre>
+      </div>
+
+      <div class="row" style="margin-bottom:6px">
+        <input id="cmdSearch" placeholder="🔍 Tìm lệnh, alias, mô tả hoặc cog..." oninput="renderCmds()" style="flex:2;min-width:190px">
+        <select id="cmdCogFilter" onchange="renderCmds()" style="flex:1;min-width:150px">
+          <option value="">Tất cả Cogs</option>
+        </select>
+        <button class="sec" onclick="loadAllCommands(true)">🔄 Đồng bộ</button>
+      </div>
+      <div id="cmdCount" style="font-size:.76rem;color:var(--muted);margin-bottom:4px"></div>
+      <div class="cmd-grid" id="cmdGrid"></div>
+    </div>
+
+    <!-- SUB: JSON CONFIGS -->
+    <div id="featSubJson" style="display:none">
+      <div class="row" style="margin-bottom:8px;align-items:center">
+        <span style="font-size:.78rem;color:var(--muted)">Chọn file cấu hình trong <code>json/</code> (tự chặn file chứa mật khẩu/token):</span>
+        <button class="sec" onclick="loadJsonList()">🔄 Tải danh sách</button>
+      </div>
+      <div class="json-list" id="jsonFileList"></div>
+      <div id="jsonEditorWrap" style="display:none">
+        <div class="row" style="margin-bottom:6px;align-items:center">
+          <strong id="jsonCurName" style="font-family:ui-monospace,monospace;font-size:.86rem;color:#c7d2fe"></strong>
+          <button class="sec" onclick="formatJsonEditor()">✨ Định dạng</button>
+          <button class="sec" onclick="reloadCurrentJson()">↩ Tải lại</button>
+          <button onclick="saveCurrentJson()">💾 Lưu cấu hình</button>
+        </div>
+        <textarea id="jsonEditor" rows="14" style="width:100%;font-family:ui-monospace,monospace;font-size:.78rem;line-height:1.4"></textarea>
+        <div id="jsonMsg" style="font-size:.78rem;margin-top:6px;color:var(--muted)"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- TOOLS: FIND USER & RUN COMMAND -->
 <div id="pane-tools" class="pane">
   <div class="two">
@@ -511,6 +586,7 @@ function openTab(id, el){
   const targetBtn = el || document.querySelector(`.dock-btn[data-tab="${id}"]`);
   if(targetBtn){ targetBtn.classList.add("active"); movePill(targetBtn); }
   document.getElementById("pane-"+id).classList.add("active");
+  if(id==="features" && !window._featLoaded){ window._featLoaded=true; loadAllCommands(false); }
   window.scrollTo({top:0, behavior:"smooth"});
 }
 window.addEventListener("load", ()=>movePill(document.querySelector(".dock-btn.active")));
@@ -806,6 +882,126 @@ async function runBotCmd(){
 
 refresh();
 setInterval(()=>{ if(autoOn) refresh(); }, 10000);
+
+let _allCmds = [], _allSlash = [], _curJson = "";
+function switchFeatSub(which){
+  document.getElementById("subBtnCmds").classList.toggle("active", which==="cmds");
+  document.getElementById("subBtnJson").classList.toggle("active", which==="json");
+  document.getElementById("featSubCmds").style.display = which==="cmds" ? "" : "none";
+  document.getElementById("featSubJson").style.display = which==="json" ? "" : "none";
+  if(which==="json" && !window._jsonLoaded){ window._jsonLoaded=true; loadJsonList(); }
+}
+async function loadAllCommands(force){
+  const st = document.getElementById("featStats");
+  st.textContent = "Đang tải...";
+  const d = await api("/dash/api/commands");
+  if(!d.ok){ st.textContent = "Lỗi tải lệnh"; return; }
+  _allCmds = d.commands || [];
+  _allSlash = d.slash_commands || [];
+  const cogs = [...new Set(_allCmds.map(c=>c.cog || "Khác"))].sort();
+  const sel = document.getElementById("cmdCogFilter");
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">Tất cả Cogs (${cogs.length})</option>` + cogs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
+  if(cogs.includes(prev)) sel.value = prev;
+  st.textContent = `${cogs.length} Cogs • ${_allCmds.length} Lệnh • ${_allSlash.length} Slash`;
+  renderCmds();
+}
+function renderCmds(){
+  const q = (document.getElementById("cmdSearch").value || "").trim().toLowerCase();
+  const cog = document.getElementById("cmdCogFilter").value;
+  const list = _allCmds.filter(c=>{
+    if(cog && (c.cog||"Khác") !== cog) return false;
+    if(!q) return true;
+    const hay = [c.name, (c.aliases||[]).join(" "), c.help||"", c.cog||"", c.signature||""].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+  document.getElementById("cmdCount").textContent = `Hiển thị ${list.length} / ${_allCmds.length} lệnh prefix` + (_allSlash.length ? ` (+${_allSlash.length} slash)` : "");
+  const grid = document.getElementById("cmdGrid");
+  if(!list.length){ grid.innerHTML = `<div style="color:var(--muted);font-size:.82rem">Không tìm thấy lệnh khớp.</div>`; return; }
+  grid.innerHTML = list.map(c=>{
+    const sig = c.signature ? " " + c.signature : "";
+    const aliases = (c.aliases && c.aliases.length) ? `<div class="cmd-alias">alias: ${esc(c.aliases.join(", "))}</div>` : "";
+    const desc = c.help ? esc(c.help.slice(0, 140)) : "Không có mô tả";
+    const fillVal = (c.name + (c.signature ? " " : "")).replace(/'/g, "\\'");
+    return `<div class="cmd-card">
+      <div class="cmd-head">
+        <div class="cmd-name">t!${esc(c.name)}${esc(sig)}</div>
+        <span class="cmd-cog">${esc(c.cog||"Khác")}</span>
+      </div>
+      ${aliases}
+      <div class="cmd-desc">${desc}</div>
+      <div style="margin-top:auto;display:flex;gap:6px">
+        <button class="sec" style="padding:4px 10px;font-size:.74rem" onclick="pickQuickCmd('${fillVal}')">Chọn</button>
+        <button style="padding:4px 10px;font-size:.74rem" onclick="pickQuickCmd('${fillVal}', true)">▶ Chạy</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+function pickQuickCmd(cmdStr, runNow=false){
+  const inp = document.getElementById("quickCmdIn");
+  inp.value = cmdStr;
+  inp.focus();
+  window.scrollTo({top:0, behavior:"smooth"});
+  if(runNow) runQuickCmd();
+}
+async function runQuickCmd(){
+  const raw = document.getElementById("quickCmdIn").value.trim();
+  const out = document.getElementById("quickCmdOut");
+  if(!raw) return;
+  out.style.display = "";
+  out.textContent = "Đang chạy lệnh...";
+  const d = await api("/dash/api/runcmd", {
+    method:"POST",
+    body: JSON.stringify({
+      command: raw,
+      channel_id: document.getElementById("quickCmdCh").value.trim(),
+      send_real: document.getElementById("quickCmdReal").checked
+    })
+  });
+  if(!d.ok){ out.textContent = "❌ " + (d.error || "Lỗi chạy lệnh"); return; }
+  out.textContent = d.output || d.message || "✅ Đã thực thi lệnh (không có nội dung trả về).";
+}
+async function loadJsonList(){
+  const el = document.getElementById("jsonFileList");
+  el.innerHTML = `<span style="font-size:.78rem;color:var(--muted)">Đang tải danh sách...</span>`;
+  const d = await api("/dash/api/json_files");
+  if(!d.ok){ el.innerHTML = `<span style="color:#f87171">${esc(d.error||"Lỗi")}</span>`; return; }
+  el.innerHTML = (d.files||[]).map(f=>{
+    const cls = f.sensitive ? "json-chip locked" : ("json-chip" + (f.name===_curJson?" active":""));
+    const title = f.sensitive ? "Bị khoá bảo mật" : `${f.size} B`;
+    const clk = f.sensitive ? "" : `onclick="openJsonFile('${esc(f.name)}')"`;
+    return `<button class="${cls}" title="${esc(title)}" ${clk}>${f.sensitive?"🔒 ":""}${esc(f.name)} <span style="opacity:.65">(${f.size}B)</span></button>`;
+  }).join("");
+}
+async function openJsonFile(name){
+  _curJson = name;
+  document.getElementById("jsonEditorWrap").style.display = "";
+  document.getElementById("jsonCurName").textContent = "json/" + name;
+  document.getElementById("jsonMsg").textContent = "Đang đọc...";
+  const d = await api("/dash/api/json_file/" + encodeURIComponent(name));
+  if(!d.ok){ document.getElementById("jsonMsg").textContent = "❌ " + (d.error||"Không đọc được"); return; }
+  document.getElementById("jsonEditor").value = d.content || "{}";
+  document.getElementById("jsonMsg").textContent = `Đã tải (${d.size}B). Nhớ nhấn Lưu sau khi sửa.`;
+  loadJsonList();
+}
+function reloadCurrentJson(){ if(_curJson) openJsonFile(_curJson); }
+function formatJsonEditor(){
+  const ed = document.getElementById("jsonEditor");
+  try { ed.value = JSON.stringify(JSON.parse(ed.value), null, 2); document.getElementById("jsonMsg").textContent = "✨ Đã định dạng JSON hợp lệ."; }
+  catch(e){ document.getElementById("jsonMsg").textContent = "❌ Lỗi JSON: " + e.message; }
+}
+async function saveCurrentJson(){
+  if(!_curJson) return;
+  const content = document.getElementById("jsonEditor").value;
+  try { JSON.parse(content); }
+  catch(e){ document.getElementById("jsonMsg").textContent = "❌ JSON chưa hợp lệ, chưa lưu: " + e.message; return; }
+  const d = await api("/dash/api/json_file/" + encodeURIComponent(_curJson), {
+    method:"POST", body: JSON.stringify({content})
+  });
+  document.getElementById("jsonMsg").textContent = d.ok ? ("✅ Đã lưu json/" + _curJson + " (đã tạo bản sao lưu .bak).") : ("❌ " + (d.error||"Lỗi lưu"));
+  if(d.ok) loadJsonList();
+}
+
 </script>
 </body>
 </html>
@@ -1482,6 +1678,103 @@ class DashboardCog(commands.Cog, name="Dashboard"):
         self._save_config()
         return web.json_response({"ok": True})
 
+    _SENSITIVE_JSON = {"mail_accounts.json", "dashboard_config.json", "bot_api_config.json"}
+
+    async def ep_commands(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        cmds = []
+        for c in sorted(self.bot.commands, key=lambda x: ((x.cog_name or "Khác"), x.name)):
+            if not c.enabled:
+                continue
+            help_txt = (c.short_doc or c.help or "").strip().splitlines()[0] if (c.short_doc or c.help) else ""
+            cmds.append({
+                "name": c.name,
+                "aliases": list(c.aliases),
+                "signature": c.signature or "",
+                "help": help_txt,
+                "cog": c.cog_name or "Khác",
+                "hidden": bool(c.hidden),
+            })
+        slash = []
+        try:
+            for sc in self.bot.tree.get_commands():
+                slash.append({
+                    "name": sc.name,
+                    "description": getattr(sc, "description", "") or "",
+                })
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "commands": cmds, "slash_commands": slash})
+
+    async def ep_json_files(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        json_dir = "json"
+        files = []
+        if os.path.isdir(json_dir):
+            for name in sorted(os.listdir(json_dir)):
+                if not name.endswith(".json"):
+                    continue
+                fp = os.path.join(json_dir, name)
+                if not os.path.isfile(fp):
+                    continue
+                files.append({
+                    "name": name,
+                    "size": os.path.getsize(fp),
+                    "sensitive": name in self._SENSITIVE_JSON,
+                })
+        return web.json_response({"ok": True, "files": files})
+
+    async def ep_json_get(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        name = os.path.basename(request.match_info.get("name", ""))
+        if not name.endswith(".json"):
+            return web.json_response({"ok": False, "error": "invalid_name"}, status=400)
+        if name in self._SENSITIVE_JSON:
+            return web.json_response({"ok": False, "error": "File bảo mật bị khoá không cho xem qua web."}, status=403)
+        fp = os.path.join("json", name)
+        if not os.path.isfile(fp):
+            return web.json_response({"ok": False, "error": "not_found"}, status=404)
+        try:
+            with open(fp, "r", encoding="utf-8") as f:
+                raw = f.read()
+            try:
+                raw = json.dumps(json.loads(raw), indent=2, ensure_ascii=False)
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "name": name, "content": raw, "size": os.path.getsize(fp)})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_json_save(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        name = os.path.basename(request.match_info.get("name", ""))
+        if not name.endswith(".json"):
+            return web.json_response({"ok": False, "error": "invalid_name"}, status=400)
+        if name in self._SENSITIVE_JSON:
+            return web.json_response({"ok": False, "error": "File bảo mật bị khoá không cho sửa qua web."}, status=403)
+        body = await self._read_json(request)
+        content = body.get("content", "")
+        if not isinstance(content, str):
+            return web.json_response({"ok": False, "error": "invalid_content"}, status=400)
+        try:
+            parsed = json.loads(content)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": f"JSON lỗi: {e}"}, status=400)
+        os.makedirs("json", exist_ok=True)
+        fp = os.path.join("json", name)
+        try:
+            if os.path.isfile(fp):
+                shutil.copy2(fp, fp + ".bak")
+            with open(fp, "w", encoding="utf-8") as f:
+                json.dump(parsed, f, indent=2, ensure_ascii=False)
+            return web.json_response({"ok": True, "name": name, "size": os.path.getsize(fp)})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
     async def _start_server(self):
         try:
             app = web.Application()
@@ -1508,6 +1801,10 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             r.add_post("/dash/api/github/backup", self.ep_github_backup)
             r.add_post("/dash/api/github/cleanjson", self.ep_github_cleanjson)
             r.add_post("/dash/api/reset_token", self.ep_reset_token)
+            r.add_get("/dash/api/commands", self.ep_commands)
+            r.add_get("/dash/api/json_files", self.ep_json_files)
+            r.add_get("/dash/api/json_file/{name}", self.ep_json_get)
+            r.add_post("/dash/api/json_file/{name}", self.ep_json_save)
 
             runner = web.AppRunner(app)
             await runner.setup()
