@@ -18,7 +18,7 @@ from discord.ext import commands
 
 OWNER_ID = 1278867909229285448
 API_PORT = int(os.getenv("BOT_API_PORT", "8080"))
-API_CONFIG_FILE = "bot_api_config.json"
+API_CONFIG_FILE = os.path.join("json", "bot_api_config.json")
 
 FUN_BOI = [
     "Chắc chắn luôn!",
@@ -133,6 +133,7 @@ class BotAPICog(commands.Cog, name="BotAPI"):
                 pass
 
     def _save_config(self):
+        os.makedirs("json", exist_ok=True)
         try:
             if shutil.disk_usage(".").free < 65536:
                 return
