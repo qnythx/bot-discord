@@ -8,7 +8,7 @@ import discord
 from discord.ext import commands
 
 OWNER_ID = 1278867909229285448
-CONFIG_FILE = "noprefix_config.json"
+CONFIG_FILE = os.path.join("json", "noprefix_config.json")
 PREFIX = "t!"
 
 
@@ -48,6 +48,7 @@ class NoPrefixCog(commands.Cog, name="NoPrefix"):
             pass
 
     def _save_config(self):
+        os.makedirs("json", exist_ok=True)
         try:
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump({"channels": sorted(self.channel_ids)}, f, indent=2)
