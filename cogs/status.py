@@ -374,6 +374,7 @@ class StatusCog(commands.Cog, name="Status"):
                 pass
 
     def _save_phone_store(self):
+        os.makedirs("json", exist_ok=True)
         try:
             if shutil.disk_usage(".").free < 65536:
                 return
