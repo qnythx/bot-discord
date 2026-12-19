@@ -12,7 +12,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 
-GH_CONFIG_FILE = "github_config.json"
+GH_CONFIG_FILE = os.path.join("json", "github_config.json")
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Không push file nhạy cảm (JSON, token, SMTP/email, cookie, webhook, mật khẩu...) lên GitHub
@@ -170,6 +170,7 @@ class GitHubSyncCog(commands.Cog):
                 print(f"[github_sync] loi tai {GH_CONFIG_FILE}: {e}")
 
     def _save_config(self):
+        os.makedirs("json", exist_ok=True)
         try:
             if shutil.disk_usage(".").free < 65536:
                 return
