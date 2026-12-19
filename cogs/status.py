@@ -29,9 +29,17 @@ ALERT_COOLDOWN = 1800  # 30 phút giữa các lần cảnh báo cùng mức
 PHONE_PORT = int(os.getenv("PHONE_BATTERY_PORT", "8765"))
 PHONE_DATA_FILE = "phone_battery.json"
 PHONE_STALE_SECONDS = 1800  # 30 phút không cập nhật thì báo "dữ liệu cũ"
+PRESENCE_FILE = "bot_presence.json"
+DEFAULT_STREAM_URL = "https://www.twitch.tv/discord"
+DEFAULT_STREAM_NAME = "Quán Trà • t!help"
 
 _WEBHOOK_MSG_RE = re.compile(
     r"^\s*(?:PIN\s*[:=]\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:%|\s*\|\s*([a-zA-Z0-9]+)(?:\s*\|\s*(\d+(?:\.\d+)?))?)?\s*$",
+    re.IGNORECASE,
+)
+
+_SCREEN_MSG_RE = re.compile(
+    r"^\s*(?:SCREEN|MH|MANHINH)\s*[:=]\s*(ON|OFF|UNLOCK|UNLOCKED|LOCK|LOCKED|BAT|TAT)\s*(?:\|\s*([a-zA-Z0-9_-]+))?\s*$",
     re.IGNORECASE,
 )
 
@@ -96,6 +104,44 @@ def _parse_phone_text(content: str) -> Optional[dict]:
         "charging": is_charging,
         "temperature": temp_val,
     }
+
+
+def _parse_screen_text(content: str) -> Optional[dict]:
+    """Đọc tin nhắn dạng: 'SCREEN:ON', 'SCREEN:OFF', 'SCREEN:UNLOCK', 'SCREEN:ON|mtb'."""
+    m = _SCREEN_MSG_RE.match(content or "")
+    if not m:
+        return None
+    raw_state = m.group(1).upper()
+    if raw_state in ("ON", "BAT"):
+        state = "ON"
+    elif raw_state in ("UNLOCK", "UNLOCKED"):
+        state = "UNLOCKED"
+    elif raw_state in ("LOCK", "LOCKED"):
+        state = "LOCKED"
+    else:
+        state = "OFF"
+    raw_dev = (m.group(2) or "phone").strip().lower()
+    device = "tablet" if raw_dev in ("mtb", "tablet", "tab", "ipad") else "phone"
+    return {"state": state, "device": device}
+
+
+_APP_MSG_RE = re.compile(
+    r"^\s*(?:APP|DANGMO|USING)\s*[:=]\s*(.+?)\s*(?:\|\s*([a-zA-Z0-9_-]+))?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _parse_app_text(content: str) -> Optional[dict]:
+    """Đọc tin nhắn dạng: 'APP:YouTube', 'APP:Discord|mtb', 'APP:NONE'."""
+    m = _APP_MSG_RE.match(content or "")
+    if not m:
+        return None
+    app_name = m.group(1).strip()[:80]
+    if not app_name:
+        return None
+    raw_dev = (m.group(2) or "phone").strip().lower()
+    device = "tablet" if raw_dev in ("mtb", "tablet", "tab", "ipad") else "phone"
+    return {"app": app_name, "device": device}
 
 
 def _read_proc_meminfo() -> Optional[dict]:
@@ -264,6 +310,21 @@ class PhoneBatteryRefreshView(discord.ui.View):
             await interaction.followup.send(f"❌ Lỗi làm mới pin điện thoại: `{type(e).__name__}: {e}`", ephemeral=True)
 
 
+class ScreenRefreshView(discord.ui.View):
+    def __init__(self, cog: "StatusCog"):
+        super().__init__(timeout=300)
+        self.cog = cog
+
+    @discord.ui.button(label="Làm mới", style=discord.ButtonStyle.primary, emoji="🔄")
+    async def btn_refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer()
+        try:
+            embed = self.cog.build_screen_embed()
+            await interaction.edit_original_response(embed=embed, view=self)
+        except Exception as e:
+            await interaction.followup.send(f"❌ Lỗi làm mới màn hình: `{type(e).__name__}: {e}`", ephemeral=True)
+
+
 class StatusCog(commands.Cog, name="Status"):
     """Theo dõi trạng thái bot (t!status), pin máy tính bảng (t!pin) và pin điện thoại (t!dtpin)."""
 
@@ -278,6 +339,7 @@ class StatusCog(commands.Cog, name="Status"):
         self.phone_token: str = os.getenv("PHONE_BATTERY_TOKEN", "")
         self.webhook_channel_id: Optional[int] = None
         self.phone_data: Optional[dict] = None
+        self.screen_data: dict[str, dict] = {}
         self._web_runner: Optional[web.AppRunner] = None
         self._web_error: Optional[str] = None
         self._load_phone_store()
@@ -285,6 +347,12 @@ class StatusCog(commands.Cog, name="Status"):
             self.phone_token = secrets.token_urlsafe(16)
             self._save_phone_store()
 
+        self.presence_cfg: dict = {
+            "mode": "stream",
+            "name": DEFAULT_STREAM_NAME,
+            "url": DEFAULT_STREAM_URL,
+        }
+        self._load_presence()
         self.battery_monitor.start()
 
     def _load_phone_store(self):
@@ -300,6 +368,8 @@ class StatusCog(commands.Cog, name="Status"):
                         self.webhook_channel_id = int(ch_id)
                     if isinstance(raw.get("latest"), dict):
                         self.phone_data = raw["latest"]
+                    if isinstance(raw.get("screen"), dict):
+                        self.screen_data = raw["screen"]
             except Exception:
                 pass
 
@@ -311,6 +381,7 @@ class StatusCog(commands.Cog, name="Status"):
                 "token": self.phone_token,
                 "webhook_channel_id": self.webhook_channel_id,
                 "latest": self.phone_data,
+                "screen": self.screen_data,
             }
             tmp = PHONE_DATA_FILE + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -328,6 +399,64 @@ class StatusCog(commands.Cog, name="Status"):
             "updated_at": time.time(),
         }
         self._save_phone_store()
+
+    def _load_presence(self):
+        if os.path.exists(PRESENCE_FILE):
+            try:
+                with open(PRESENCE_FILE, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                if isinstance(raw, dict):
+                    self.presence_cfg.update(raw)
+            except Exception:
+                pass
+
+    def _save_presence(self):
+        try:
+            if shutil.disk_usage(".").free < 65536:
+                return
+            tmp = PRESENCE_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.presence_cfg, f, indent=2, ensure_ascii=False)
+            os.replace(tmp, PRESENCE_FILE)
+        except Exception:
+            pass
+
+    async def _apply_presence(self):
+        if not self.bot.is_ready():
+            return
+        mode = str(self.presence_cfg.get("mode", "stream")).lower()
+        name = str(self.presence_cfg.get("name") or DEFAULT_STREAM_NAME)[:128]
+        url = str(self.presence_cfg.get("url") or DEFAULT_STREAM_URL)
+        status = discord.Status.online
+        activity = None
+
+        if mode in ("stream", "streaming"):
+            if not ("twitch.tv/" in url or "youtube.com/" in url or "youtu.be/" in url):
+                url = DEFAULT_STREAM_URL
+            activity = discord.Streaming(name=name, url=url)
+        elif mode == "playing":
+            activity = discord.Game(name=name)
+        elif mode == "watching":
+            activity = discord.Activity(type=discord.ActivityType.watching, name=name)
+        elif mode == "listening":
+            activity = discord.Activity(type=discord.ActivityType.listening, name=name)
+        elif mode == "idle":
+            status = discord.Status.idle
+        elif mode == "dnd":
+            status = discord.Status.dnd
+        elif mode == "invisible":
+            status = discord.Status.invisible
+        else:
+            status = discord.Status.online
+
+        try:
+            await self.bot.change_presence(status=status, activity=activity)
+        except Exception:
+            pass
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        await self._apply_presence()
 
     async def _handle_phone_health(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "service": "quantra-phone-battery"})
@@ -388,6 +517,8 @@ class StatusCog(commands.Cog, name="Status"):
 
     async def cog_load(self):
         await self._start_phone_server()
+        if self.bot.is_ready():
+            asyncio.create_task(self._apply_presence())
 
     async def cog_unload(self):
         self.battery_monitor.cancel()
@@ -406,6 +537,37 @@ class StatusCog(commands.Cog, name="Status"):
         if self.bot.user and message.author.id == self.bot.user.id:
             return
         if message.webhook_id is None and not self._is_owner(message.author.id):
+            return
+
+        app_info = _parse_app_text(message.content)
+        if app_info:
+            dev = app_info["device"]
+            entry = self.screen_data.setdefault(dev, {"state": "ON", "updated_at": time.time()})
+            entry["app"] = app_info["app"]
+            entry["app_updated_at"] = time.time()
+            entry["updated_at"] = time.time()
+            if app_info["app"].upper() not in ("NONE", "OFF", "CLOSED"):
+                entry["state"] = "ON"
+            self._save_phone_store()
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
+            return
+
+        scr = _parse_screen_text(message.content)
+        if scr:
+            dev = scr["device"]
+            entry = self.screen_data.setdefault(dev, {})
+            entry["state"] = scr["state"]
+            entry["updated_at"] = time.time()
+            if scr["state"] == "OFF":
+                entry["app"] = None
+            self._save_phone_store()
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
             return
 
         parsed = _parse_phone_text(message.content)
@@ -662,6 +824,21 @@ class StatusCog(commands.Cog, name="Status"):
             except (TypeError, ValueError):
                 pass
 
+        p_scr = self.screen_data.get("phone")
+        if p_scr:
+            st_map = {
+                "ON": "🟢 Đang BẬT",
+                "UNLOCKED": "🔓 Đã MỞ KHÓA",
+                "LOCKED": "🔒 Đang KHÓA",
+                "OFF": "⚫ Đang TẮT",
+            }
+            s_label = st_map.get(p_scr.get("state", "OFF"), p_scr.get("state", "?"))
+            s_ts = int(p_scr.get("updated_at", 0))
+            val = f"{s_label} (<t:{s_ts}:R>)"
+            if p_scr.get("app") and str(p_scr.get("app")).upper() not in ("NONE", "OFF", "CLOSED"):
+                val += f"\n• Đang mở: **{p_scr['app']}**"
+            embed.add_field(name="📺 Màn hình", value=val, inline=False)
+
         embed.add_field(
             name="🔔 Cảnh báo DM",
             value=(
@@ -869,6 +1046,103 @@ class StatusCog(commands.Cog, name="Status"):
             f"🔔 Đã **{state}** cảnh báo pin qua DM "
             f"(yếu ≤ `{LOW_BAT_THRESHOLD}%`, nguy kịch ≤ `{CRIT_BAT_THRESHOLD}%`, đầy ≥ `{FULL_BAT_THRESHOLD}%`)."
         )
+
+
+    @commands.command(name="stream", aliases=["setstream", "streaming"])
+    async def stream_cmd(self, ctx: commands.Context, *, args: Optional[str] = None):
+        """(Owner) Đổi trạng thái bot sang Streaming (chấm tím). VD: t!stream Quán Trà | https://twitch.tv/..."""
+        if not self._is_owner(ctx.author.id):
+            return
+        name = self.presence_cfg.get("name") or DEFAULT_STREAM_NAME
+        url = self.presence_cfg.get("url") or DEFAULT_STREAM_URL
+        if args:
+            if "|" in args:
+                left, right = args.split("|", 1)
+                name = left.strip() or name
+                if right.strip().startswith(("http://", "https://")):
+                    url = right.strip()
+            else:
+                name = args.strip()
+        if not ("twitch.tv/" in url or "youtube.com/" in url or "youtu.be/" in url):
+            return await ctx.send("❌ Discord chỉ hiện chấm tím Streaming với link `twitch.tv/...` hoặc `youtube.com/...`.")
+
+        self.presence_cfg = {"mode": "stream", "name": name[:128], "url": url}
+        self._save_presence()
+        await self._apply_presence()
+        await ctx.send(f"🟣 Đã đổi trạng thái bot sang **Streaming**: **{name[:128]}** (`{url}`)")
+
+    @commands.command(name="setstatus", aliases=["presence", "setpresence"])
+    async def set_status_cmd(self, ctx: commands.Context, mode: str, *, name: Optional[str] = None):
+        """(Owner) Đổi trạng thái bot: stream / playing / watching / listening / online / idle / dnd."""
+        if not self._is_owner(ctx.author.id):
+            return
+        m = mode.strip().lower()
+        valid = {"stream", "streaming", "playing", "watching", "listening", "online", "idle", "dnd", "invisible"}
+        if m not in valid:
+            return await ctx.send("❌ Chọn 1 trong: `stream`, `playing`, `watching`, `listening`, `online`, `idle`, `dnd`, `invisible`.")
+        self.presence_cfg["mode"] = "stream" if m == "streaming" else m
+        if name:
+            self.presence_cfg["name"] = name.strip()[:128]
+        self._save_presence()
+        await self._apply_presence()
+        extra = f" — **{self.presence_cfg['name']}**" if self.presence_cfg["mode"] in ("stream", "playing", "watching", "listening") else ""
+        await ctx.send(f"✅ Đã đổi trạng thái bot sang **`{self.presence_cfg['mode']}`**{extra}.")
+
+
+    def build_screen_embed(self) -> discord.Embed:
+        embed = discord.Embed(
+            title="📺 Trạng thái màn hình",
+            color=discord.Color.blurple(),
+            timestamp=discord.utils.utcnow(),
+        )
+        if not self.screen_data:
+            embed.description = (
+                "Chưa nhận được trạng thái màn hình nào.\n\n"
+                "**Cách cài trong MacroDroid (dùng luôn Webhook `#pin-dt` đã tạo!):**\n"
+                "• Tạo Macro khi **Màn hình bật** → `Yêu cầu HTTP (POST)` gửi:\n"
+                '```json\n{"content": "SCREEN:ON"}\n```\n'
+                "• Tạo Macro khi **Màn hình tắt** → `Yêu cầu HTTP (POST)` gửi:\n"
+                '```json\n{"content": "SCREEN:OFF"}\n```\n'
+                "*(Nếu cài trên **máy tính bảng**, thêm `|mtb`: `SCREEN:ON|mtb` hoặc `SCREEN:OFF|mtb`.)*"
+            )
+            embed.set_footer(text="Xem pin ĐT: t!dtpin • Pin MTB: t!pin")
+            return embed
+
+        st_map = {
+            "ON": "🟢 Đang BẬT",
+            "UNLOCKED": "🔓 Đã MỞ KHÓA",
+            "LOCKED": "🔒 Đang KHÓA",
+            "OFF": "⚫ Đang TẮT",
+        }
+        now = time.time()
+        for dev_key, dev_label in (("phone", "📱 Điện thoại"), ("tablet", "📟 Máy tính bảng")):
+            info = self.screen_data.get(dev_key)
+            if not info:
+                continue
+            state = info.get("state", "OFF")
+            ts = float(info.get("updated_at", now))
+            dur = _fmt_duration(now - ts)
+            val = f"**{st_map.get(state, state)}**\n• Thay đổi: <t:{int(ts)}:R> (`{dur}` trước)"
+            app_name = info.get("app")
+            if app_name and str(app_name).upper() not in ("NONE", "OFF", "CLOSED"):
+                app_ts = int(info.get("app_updated_at", ts))
+                val += f"\n• Đang mở: **{app_name}** (<t:{app_ts}:R>)"
+            embed.add_field(
+                name=dev_label,
+                value=val,
+                inline=False,
+            )
+        embed.set_footer(text="MacroDroid: SCREEN:ON | SCREEN:OFF | APP:[app_name] (thêm |mtb cho MTB)")
+        return embed
+
+    @commands.hybrid_command(
+        name="manhinh",
+        aliases=["screen", "mh", "dtscreen"],
+    )
+    async def screen_cmd(self, ctx: commands.Context):
+        """Xem trạng thái màn hình bật/tắt của điện thoại & máy tính bảng."""
+        embed = self.build_screen_embed()
+        await ctx.send(embed=embed, view=ScreenRefreshView(self))
 
 
 async def setup(bot: commands.Bot):
