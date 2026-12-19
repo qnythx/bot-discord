@@ -15,8 +15,9 @@ import guild_settings
 # BOT SETUP
 BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_DISCORD_BOT_TOKEN_HERE")
 OWNER_ID = 1278867909229285448  # ID qnythx
+SHARD_COUNT = int(os.getenv("BOT_SHARD_COUNT", "2"))  # Có thể đổi trong .env (vd: BOT_SHARD_COUNT=2)
 
-#INTENTS SETUP
+# INTENTS SETUP
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -65,22 +66,29 @@ class QuanTraContext(commands.Context):
         return await super().send(content=content, **kwargs)
 
 
-class QuanTraBot(commands.Bot):
+class QuanTraBot(commands.AutoShardedBot):
     async def get_context(self, origin, *, cls=QuanTraContext):
         return await super().get_context(origin, cls=cls)
 
 
-bot = QuanTraBot(command_prefix=get_prefix, intents=intents, help_command=None, owner_id=OWNER_ID)
+bot = QuanTraBot(
+    command_prefix=get_prefix,
+    intents=intents,
+    help_command=None,
+    owner_id=OWNER_ID,
+    shard_count=SHARD_COUNT if SHARD_COUNT > 0 else None,
+)
 bot.guild_settings = settings_store
 
 # FILE DATA
 DATA_FILE = "bot_data.json"
 
 # LUU TRU DU LIEU BO NHO TAM
-bot.warns = {}        
-bot.warn_limits = {}  
-bot.economy = {}      
-bot.command_history = [] 
+bot.warns = {}
+bot.warn_limits = {}
+bot.economy = {}
+bot.command_history = []
+
 
 def load_data():
     """Tai du lieu tu file data"""
@@ -98,6 +106,7 @@ def load_data():
     else:
         save_data()
 
+
 def save_data():
     """Ghi dl vao file data"""
     try:
@@ -105,14 +114,16 @@ def save_data():
             "warns": {str(k): v for k, v in bot.warns.items()},
             "warn_limits": {str(k): v for k, v in bot.warn_limits.items()},
             "economy": {str(k): v for k, v in bot.economy.items()},
-            "command_history": bot.command_history[-1000:]
+            "command_history": bot.command_history[-1000:],
         }
         with open(DATA_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4, ensure_ascii=False)
     except Exception as e:
         print(f"Lỗi khi ghi file dữ liệu: {e}")
 
+
 bot.save_data = save_data
+
 
 @bot.command(name="wakelock", aliases=["wake"])
 async def toggle_wakelock(ctx, mode: str = "on"):
@@ -156,19 +167,10 @@ async def shutdown_bot(ctx):
     bot._restart_requested = False
     await bot.close()
 
-@bot.event
-async def on_ready():
-    load_data()
-    print(f"Bot đã sẵn sàng! Đăng nhập dưới tên: {bot.user}")
-    await bot.change_presence(
-        activity=discord.Game(name=f"{guild_settings.DEFAULT_PREFIX}help để xem lệnh")
-    )  # trạng thái bot chỉ có 1 cho toàn bộ, luôn hiện prefix mặc định dù server đã đổi prefix riêng
 
 @bot.event
 async def on_command_error(ctx, error):
     """Xử lý lỗi chung khi gọi lệnh"""
-    # Nếu Cog của lệnh này đã tự xử lý lỗi riêng (cog_command_error), bỏ qua
-    # để khỏi báo lỗi 2 lần (1 lần từ Cog, 1 lần từ đây).
     if ctx.cog and ctx.cog._get_overridden_method(ctx.cog.cog_command_error) is not None:
         return
     if isinstance(error, commands.CommandOnCooldown):
@@ -179,6 +181,7 @@ async def on_command_error(ctx, error):
         await ctx.send("Lỗi: Bạn không có quyền hạn phù hợp để sử dụng lệnh này.")
     elif isinstance(error, commands.BadArgument):
         await ctx.send("Lỗi: Tham số nhập vào không hợp lệ.")
+
 
 # QLY COGS
 
@@ -193,6 +196,7 @@ async def load_cog(ctx, extension: str):
     except Exception as e:
         await ctx.send(f"❌ Lỗi khi nạp Cog `{extension}`:\n```{e}```")
 
+
 @bot.command(name="unload")
 async def unload_cog(ctx, extension: str):
     """Go 1 cogs"""
@@ -204,6 +208,7 @@ async def unload_cog(ctx, extension: str):
     except Exception as e:
         await ctx.send(f"❌ Lỗi khi gỡ Cog `{extension}`:\n```{e}```")
 
+
 @bot.command(name="reload")
 async def reload_cog(ctx, extension: str = None):
     """Tai lai cogs"""
@@ -213,16 +218,14 @@ async def reload_cog(ctx, extension: str = None):
     )
     if not is_owner:
         return
-    
+
     if extension:
-        # Reload 1 cog chi dinh
         try:
             await bot.reload_extension(f"cogs.{extension}")
             await ctx.send(f"🔄 Đã tải lại thành công Cog: `{extension}`")
         except Exception as e:
             await ctx.send(f"❌ Lỗi khi tải lại Cog `{extension}`:\n```{e}```")
     else:
-        # Reload toan bo trong thumuc cogs
         reloaded = []
         failed = []
         for filename in os.listdir("./cogs"):
@@ -233,11 +236,12 @@ async def reload_cog(ctx, extension: str = None):
                     reloaded.append(f"`{cog_name}`")
                 except Exception as e:
                     failed.append(f"`{cog_name}` ({e})")
-        
+
         msg = f"🔄 **Kết quả reload toàn bộ Cogs:**\n- Thành công: {', '.join(reloaded) if reloaded else 'Không có'}"
         if failed:
             msg += f"\n- Thất bại: {', '.join(failed)}"
         await ctx.send(msg)
+
 
 @bot.command(name="cogs")
 async def list_cogs(ctx):
@@ -247,33 +251,37 @@ async def list_cogs(ctx):
 
     loaded_cogs = [cog.replace("cogs.", "") for cog in bot.extensions.keys()]
     all_files = []
-    
+
     if os.path.exists("./cogs"):
         all_files = [f[:-3] for f in os.listdir("./cogs") if f.endswith(".py") and not f.startswith("__")]
 
     embed = discord.Embed(title="Danh Sách Cogs", color=discord.Color.blue())
     embed.add_field(
-        name=" Đang chạy", 
-        value=", ".join([f"`{c}`" for c in loaded_cogs]) if loaded_cogs else "Không có Cog nào đang chạy", 
-        inline=False
+        name=" Đang chạy",
+        value=", ".join([f"`{c}`" for c in loaded_cogs]) if loaded_cogs else "Không có Cog nào đang chạy",
+        inline=False,
     )
     embed.add_field(
-        name=" File trong cogs/", 
-        value=", ".join([f"`{f}`" for f in all_files]) if all_files else "Thư mục cogs trống", 
-        inline=False
+        name=" File trong cogs/",
+        value=", ".join([f"`{f}`" for f in all_files]) if all_files else "Thư mục cogs trống",
+        inline=False,
     )
     await ctx.send(embed=embed)
 
 
 @bot.event
 async def on_ready():
-    print(f"Logged in as {bot.user} ({bot.user.id})")
+    if not getattr(bot, "_data_loaded", False):
+        load_data()
+        bot._data_loaded = True
+    shard_total = bot.shard_count or 1
+    print(f"Logged in as {bot.user} ({bot.user.id}) | Shards: {shard_total}")
     try:
         await bot.change_presence(
             status=discord.Status.online,
-            activity=discord.Activity(
-                type=discord.ActivityType.listening,
+            activity=discord.Streaming(
                 name="t!help | /help • Quán Trà",
+                url="https://www.twitch.tv/discord",
             ),
         )
     except Exception as e:
@@ -299,6 +307,7 @@ async def on_ready():
         except Exception as e:
             print(f"[slash] sync error: {e}")
 
+
 # KHOI DONG BOT
 
 async def main():
@@ -308,7 +317,6 @@ async def main():
             print("[termux] da tu dong bat termux-wake-lock")
         except Exception as e:
             print(f"[termux] loi wake-lock: {e}")
-    # Tu dong nap toan bo Cogs trong thu muc cogs khi khoi dong
     if os.path.exists("./cogs"):
         for filename in os.listdir("./cogs"):
             if filename.endswith(".py") and not filename.startswith("__"):
@@ -328,6 +336,7 @@ async def main():
     finally:
         if getattr(bot, "_restart_requested", False):
             os.execv(sys.executable, [sys.executable] + sys.argv)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
