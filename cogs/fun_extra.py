@@ -83,6 +83,62 @@ TROLL_SCRIPTS = [
     "🛠️ **Thông báo bảo trì:** Tài khoản {target} sẽ tự động... đi uống nước trong 5 phút tới.\n||Không làm là bot giận đó 😆||",
 ]
 
+FOOD_MAIN = [
+    "Cơm tấm sườn bì chả",
+    "Bún bò Huế",
+    "Phở bò tái nạm",
+    "Bánh mì thịt nướng",
+    "Hủ tiếu Nam Vang",
+    "Mì cay cấp độ 2",
+    "Cơm chiên dương châu",
+    "Bún thịt nướng",
+    "Xôi mặn thập cẩm",
+    "Mì gói trứng ốp la (nhanh gọn lẹ)",
+    "Gà rán giòn rụm",
+    "Bánh xèo giòn",
+]
+
+FOOD_DRINK = [
+    "trà sữa trân châu đường đen",
+    "trà đào cam sả",
+    "cà phê sữa đá",
+    "nước mía tắc",
+    "trà chanh giã tay",
+    "nước lọc mát lạnh (tiết kiệm!)",
+    "matcha latte",
+    "sinh tố bơ",
+]
+
+RATE_COMMENTS = [
+    (0, 2, "Cần nâng cấp gấp, hơi xu rồi nha."),
+    (3, 4, "Cũng tạm, cố thêm chút nữa là ngon."),
+    (5, 6, "Ở mức ổn áp, không chê được."),
+    (7, 8, "Chất lượng cao đấy, đáng khen!"),
+    (9, 10, "Đỉnh cao không cần bàn cãi!"),
+]
+
+VIBE_POOL = [
+    "buồn ngủ",
+    "muốn uống trà sữa",
+    "siêu năng suất",
+    "vô tri",
+    "hướng nội toàn tập",
+    "hóng drama",
+    "nhớ ăn đêm",
+    "thèm đi chơi",
+]
+
+FUTURE_EVENTS = [
+    "Bạn sắp tìm thấy một món đồ mình tưởng đã mất từ lâu.",
+    "Trong 24h tới có người nhắn tin rủ bạn đi ăn (hoặc bạn tự rủ mình).",
+    "Bạn sẽ mở tủ lạnh ra nhìn 5 giây rồi đóng lại không lấy gì.",
+    "Một bài hát cũ bất ngờ tự phát trong đầu bạn cả buổi.",
+    "Hôm nay bạn suýt ngủ quên thêm 10 phút nhưng vẫn kịp giờ.",
+    "Bạn sẽ bấm lưu một công thức nấu ăn ngon lắm nhưng tuần sau mới làm.",
+    "Chuẩn bị có một tin vui nhỏ xíu ghé qua bất ngờ đó.",
+    "Bạn sẽ nhìn % pin rồi giật mình đi tìm cục sạc ngay lập tức.",
+]
+
 
 class RoastView(discord.ui.View):
     def __init__(self, target_mention: str):
@@ -114,6 +170,18 @@ class ChallengeView(discord.ui.View):
             f"{random.choice(CHALLENGES)}"
         )
         await interaction.response.edit_message(content=text, view=self)
+
+
+class FoodView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=60)
+
+    @discord.ui.button(label="Đổi món khác", emoji="🍜", style=discord.ButtonStyle.primary)
+    async def reroll(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content=f"🍜 **Hôm nay ăn gì?**\n• Món chính: **{random.choice(FOOD_MAIN)}**\n• Kèm ly: **{random.choice(FOOD_DRINK)}**",
+            view=self,
+        )
 
 
 class FunExtra(commands.Cog):
@@ -198,6 +266,72 @@ class FunExtra(commands.Cog):
         member = target or ctx.author
         text = random.choice(TROLL_SCRIPTS).format(target=member.mention)
         await ctx.send(text)
+
+    @commands.command(name="angi", aliases=["homnayangi", "food"])
+    async def angi(self, ctx: commands.Context):
+        """Gợi ý hôm nay ăn gì / uống gì kèm nút đổi món."""
+        await ctx.send(
+            f"🍜 **Hôm nay ăn gì?**\n• Món chính: **{random.choice(FOOD_MAIN)}**\n• Kèm ly: **{random.choice(FOOD_DRINK)}**",
+            view=FoodView(),
+        )
+
+    @commands.command(name="chon", aliases=["pick"])
+    async def chon(self, ctx: commands.Context, *, options: str = ""):
+        """Chọn ngẫu nhiên 1 lựa chọn (ngăn cách bằng dấu , hoặc |)."""
+        sep = "|" if "|" in options else ","
+        items = [x.strip() for x in options.split(sep) if x.strip()]
+        if len(items) < 2:
+            return await ctx.send("Đưa ít nhất 2 lựa chọn nhé! Ví dụ: `t!chon cơm tấm, phở, bún bò`")
+        winner = random.choice(items)
+        await ctx.send(f"🎯 Trong {len(items)} lựa chọn, mình chốt: **{winner}**")
+
+    @commands.command(name="rate", aliases=["chamdiem"])
+    async def rate(self, ctx: commands.Context, *, target: str = ""):
+        """Chấm điểm bất kỳ thứ gì / ai đó trên thang 10."""
+        subject = target.strip() or ctx.author.display_name
+        rng = _daily_seed("rate", subject.lower())
+        score = rng.randint(0, 10)
+        comment = next(msg for lo, hi, msg in RATE_COMMENTS if lo <= score <= hi)
+        await ctx.send(f"⭐ Chấm điểm **{subject[:100]}**: **{score}/10** — {comment}")
+
+    @commands.command(name="vibe", aliases=["mood"])
+    async def vibe(self, ctx: commands.Context, target: Optional[discord.Member] = None):
+        """Xem tổ hợp năng lượng / vibe hôm nay."""
+        member = target or ctx.author
+        rng = _daily_seed("vibe", member.id)
+        v1, v2, v3 = rng.sample(VIBE_POOL, 3)
+        p1 = rng.randint(35, 60)
+        p2 = rng.randint(15, 90 - p1)
+        p3 = 100 - p1 - p2
+        await ctx.send(
+            f"✨ **Vibe hôm nay của {member.display_name}:**\n"
+            f"• **{p1}%** {v1}\n"
+            f"• **{p2}%** {v2}\n"
+            f"• **{p3}%** {v3}"
+        )
+
+    @commands.command(name="future", aliases=["tuonglai"])
+    async def future(self, ctx: commands.Context, target: Optional[discord.Member] = None):
+        """Tiên tri một chuyện vui sắp xảy ra trong 24h tới."""
+        member = target or ctx.author
+        rng = _daily_seed("future", member.id)
+        event = rng.choice(FUTURE_EVENTS)
+        await ctx.send(f"⏳ **Dự báo 24h tới cho {member.display_name}:**\n{event}")
+
+    @commands.command(name="mock", aliases=["nhai"])
+    async def mock(self, ctx: commands.Context, *, text: str = ""):
+        """Đổi câu chữ sang kiểu nHáI lẠi hÀi hƯớC."""
+        if not text.strip():
+            return await ctx.send("Nhập câu gì đó để nhái đi! Ví dụ: `t!mock hôm nay mệt quá`")
+        out = []
+        flip = False
+        for ch in text[:500]:
+            if ch.isalpha():
+                out.append(ch.upper() if flip else ch.lower())
+                flip = not flip
+            else:
+                out.append(ch)
+        await ctx.send(f"🤪 {''.join(out)}")
 
 
 async def setup(bot: commands.Bot):
