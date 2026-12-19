@@ -19,7 +19,7 @@ from discord.ext import commands
 
 OWNER_ID = 1278867909229285448
 DASH_PORT = int(os.getenv("BOT_DASH_PORT", "8081"))
-DASH_CONFIG_FILE = "dashboard_config.json"
+DASH_CONFIG_FILE = os.path.join("json", "dashboard_config.json")
 
 SENSITIVE_FILES = [
     ".env",
@@ -545,6 +545,7 @@ class DashboardCog(commands.Cog, name="Dashboard"):
                 pass
 
     def _save_config(self):
+        os.makedirs("json", exist_ok=True)
         try:
             with open(DASH_CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump({"token": self.token}, f, indent=2)
@@ -614,7 +615,7 @@ class DashboardCog(commands.Cog, name="Dashboard"):
                 for g in self.bot.guilds
             ],
             "extensions": sorted(self.bot.extensions.keys()),
-            "security": [{"file": fn, "exists": os.path.exists(fn)} for fn in SENSITIVE_FILES],
+            "security": [{"file": fn, "exists": os.path.exists(fn) or os.path.exists(os.path.join("json", fn))} for fn in SENSITIVE_FILES],
             "github": gh_info,
         })
 
