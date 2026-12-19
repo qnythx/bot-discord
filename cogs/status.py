@@ -541,9 +541,17 @@ class StatusCog(commands.Cog, name="Status"):
 
         app_info = _parse_app_text(message.content)
         if app_info:
+            raw_app = app_info["app"].strip()
+            # Bỏ qua biến MacroDroid chưa được thay thế (ví dụ bấm Test thủ công -> "[app_name]")
+            if raw_app.startswith("[") and raw_app.endswith("]"):
+                try:
+                    await message.delete()
+                except discord.HTTPException:
+                    pass
+                return
             dev = app_info["device"]
             entry = self.screen_data.setdefault(dev, {"state": "ON", "updated_at": time.time()})
-            entry["app"] = app_info["app"]
+            entry["app"] = raw_app
             entry["app_updated_at"] = time.time()
             entry["updated_at"] = time.time()
             if app_info["app"].upper() not in ("NONE", "OFF", "CLOSED"):
@@ -899,6 +907,23 @@ class StatusCog(commands.Cog, name="Status"):
         if is_stale:
             upd_txt += " ⚠️ *(lâu rồi chưa gửi)*"
         embed.add_field(name="🕒 Cập nhật lần cuối", value=upd_txt, inline=True)
+
+        p_scr = self.screen_data.get("phone")
+        if p_scr:
+            st_map = {
+                "ON": "🟢 Đang BẬT",
+                "UNLOCKED": "🔓 Đã MỞ KHÓA",
+                "LOCKED": "🔒 Đang KHÓA",
+                "OFF": "⚫ Đang TẮT",
+            }
+            s_label = st_map.get(p_scr.get("state", "OFF"), p_scr.get("state", "?"))
+            s_ts = int(p_scr.get("updated_at", 0))
+            val = f"{s_label} (<t:{s_ts}:R>)" if s_ts > 0 else s_label
+            app_name = p_scr.get("app")
+            if app_name and str(app_name).upper() not in ("NONE", "OFF", "CLOSED"):
+                app_ts = int(p_scr.get("app_updated_at") or s_ts)
+                val += f"\n• Đang mở: **{app_name}**" + (f" (<t:{app_ts}:R>)" if app_ts > 0 else "")
+            embed.add_field(name="📺 Màn hình", value=val, inline=False)
 
         embed.add_field(
             name="🔔 Cảnh báo DM",
