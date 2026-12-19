@@ -249,6 +249,38 @@ DASHBOARD_HTML = r"""<!doctype html>
   .json-chip.active{background:rgba(59,130,246,0.28);border-color:#60a5fa;color:#fff}
   .json-chip.locked{opacity:.55;cursor:not-allowed}
 
+
+  .dc-shot{background:#313338;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#dbdee1;margin-top:10px}
+  .dc-top{background:#2b2d31;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #1e1f22;flex-wrap:wrap}
+  .dc-top-title{font-weight:700;font-size:.92rem;color:#f2f3f5}
+  .dc-top-meta{font-size:.72rem;color:#949ba4}
+  .dc-msgs{padding:12px 14px;display:flex;flex-direction:column;gap:12px;max-height:520px;overflow-y:auto}
+  .dc-msg{display:flex;gap:12px;align-items:flex-start}
+  .dc-av{width:40px;height:40px;border-radius:50%;flex:0 0 40px;object-fit:cover;background:#5865f2;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1rem}
+  .dc-body{min-width:0;flex:1}
+  .dc-reply{font-size:.74rem;color:#949ba4;margin-bottom:2px;display:flex;gap:5px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dc-reply::before{content:"↳";color:#4e5058;font-weight:700}
+  .dc-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .dc-name{font-weight:600;font-size:.9rem}
+  .dc-bot{background:#5865f2;color:#fff;font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:4px;letter-spacing:.3px;align-self:center}
+  .dc-time{font-size:.7rem;color:#949ba4}
+  .dc-text{font-size:.88rem;line-height:1.38;white-space:pre-wrap;word-break:break-word;margin-top:2px;color:#dbdee1}
+  .dc-embed{margin-top:6px;background:#2b2d31;border-left:4px solid #5865f2;border-radius:4px;padding:8px 10px;max-width:460px}
+  .dc-embed-t{font-weight:700;font-size:.84rem;color:#f2f3f5;margin-bottom:3px}
+  .dc-embed-d{font-size:.8rem;color:#dbdee1;white-space:pre-wrap;word-break:break-word}
+  .dc-att-img{margin-top:6px;max-width:100%;max-height:260px;border-radius:8px;border:1px solid #1e1f22;display:block}
+  .dc-att-file{margin-top:5px;display:inline-block;background:#2b2d31;border:1px solid #1e1f22;border-radius:6px;padding:5px 9px;font-size:.76rem;color:#00a8fc}
+  .dc-reacts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .dc-react{background:#2b2d31;border:1px solid #3f4147;border-radius:6px;padding:2px 6px;font-size:.74rem;color:#dbdee1}
+
+
+  .theme-dots{display:flex;gap:5px;align-items:center}
+  .tdot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.45);cursor:pointer;padding:0;min-width:0}
+  .tdot:hover{transform:scale(1.12)}
+  #toast{position:fixed;right:16px;bottom:16px;z-index:200;background:rgba(15,23,42,0.92);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:10px 14px;border-radius:12px;font-size:.82rem;box-shadow:0 8px 24px rgba(0,0,0,0.45);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none;max-width:300px}
+  #toast.show{opacity:1;transform:translateY(0)}
+  .act-log{font-family:ui-monospace,monospace;font-size:.74rem;color:var(--muted);max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+
 </style>
 </head>
 <body>
@@ -256,6 +288,12 @@ DASHBOARD_HTML = r"""<!doctype html>
 <header>
   <h1>🍵 Quán Trà • Dashboard</h1>
   <div class="row" style="margin:0;align-items:center">
+    <div class="theme-dots" title="Đổi màu chủ đề">
+      <button class="tdot" style="background:#6366f1" onclick="setAccent('#6366f1','#3b82f6')" title="Indigo"></button>
+      <button class="tdot" style="background:#10b981" onclick="setAccent('#10b981','#06b6d4')" title="Emerald"></button>
+      <button class="tdot" style="background:#f43f5e" onclick="setAccent('#f43f5e','#fb7185')" title="Rose"></button>
+      <button class="tdot" style="background:#f59e0b" onclick="setAccent('#f59e0b','#eab308')" title="Amber"></button>
+    </div>
     <span class="badge" id="botName">Đang tải...</span>
     <button class="sec" onclick="refresh()" style="padding:5px 10px;font-size:.8rem">🔄</button>
   </div>
@@ -301,6 +339,22 @@ DASHBOARD_HTML = r"""<!doctype html>
   <div class="card">
     <h2>ℹ️ Thông tin hệ thống & Shard</h2>
     <div class="log" id="sysDetail" style="margin:0">Đang tải...</div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h2 style="margin:0">📝 Ghi chú nhanh</h2>
+        <button class="sec" style="padding:3px 9px;font-size:.74rem" onclick="clearNote()">Xóa</button>
+      </div>
+      <textarea id="quickNote" rows="4" placeholder="Lưu nhanh Channel ID, User ID, việc cần làm... (tự lưu trên máy này)" oninput="saveNote()" style="width:100%;font-size:.8rem"></textarea>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h2 style="margin:0">📜 Nhật ký thao tác</h2>
+        <button class="sec" style="padding:3px 9px;font-size:.74rem" onclick="clearActLog()">Xóa</button>
+      </div>
+      <div id="actLog" class="act-log"><div>Chưa có thao tác nào.</div></div>
+    </div>
   </div>
 </div>
 
@@ -539,9 +593,22 @@ DASHBOARD_HTML = r"""<!doctype html>
       <input id="viewChId" placeholder="Channel ID">
       <input id="viewLimit" type="number" value="15" min="1" max="50" style="max-width:90px">
       <button onclick="loadMessages()">Tải tin</button>
+      <button onclick="captureSnapshot()" style="background:linear-gradient(135deg,#5865f2,#3b82f6)">📸 Chụp ảnh Discord</button>
       <button class="bad" onclick="purgeMessages()">Xóa hàng loạt</button>
     </div>
     <div id="msgList" class="scroll"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px" id="snapCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">📸 Ảnh chụp kênh Discord</h2>
+      <div class="row" style="margin:0">
+        <button class="sec" onclick="captureSnapshot()">🔄 Chụp lại</button>
+        <button id="btnDlSnap" onclick="downloadSnapshotPNG()" style="display:none;background:linear-gradient(135deg,#22c55e,#16a34a)">💾 Tải ảnh PNG</button>
+      </div>
+    </div>
+    <div id="snapStatus" style="font-size:.78rem;color:var(--muted);margin-top:6px">Nhập Channel ID phía trên rồi nhấn <b>📸 Chụp ảnh Discord</b> để bot chụp lại tin nhắn, avatar, user và embed.</div>
+    <div id="snapPreview"></div>
   </div>
 </div>
 
@@ -568,6 +635,7 @@ DASHBOARD_HTML = r"""<!doctype html>
   </div>
 </div>
 
+<div id="toast"></div>
 <script>
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 let autoOn = true;
@@ -1001,6 +1069,271 @@ async function saveCurrentJson(){
   document.getElementById("jsonMsg").textContent = d.ok ? ("✅ Đã lưu json/" + _curJson + " (đã tạo bản sao lưu .bak).") : ("❌ " + (d.error||"Lỗi lưu"));
   if(d.ok) loadJsonList();
 }
+
+
+let _lastSnap = null;
+function proxyImg(url){
+  if(!url) return "";
+  return "/dash/api/img_proxy?url=" + encodeURIComponent(url) + "&token=" + encodeURIComponent(TOKEN);
+}
+async function captureSnapshot(){
+  const cid = (document.getElementById("viewChId").value || "").trim();
+  const limit = document.getElementById("viewLimit").value || "15";
+  const st = document.getElementById("snapStatus");
+  const pv = document.getElementById("snapPreview");
+  const dlBtn = document.getElementById("btnDlSnap");
+  if(!cid){ st.textContent = "⚠️ Nhập Channel ID trước khi chụp."; return; }
+  st.textContent = "📸 Đang chụp tin nhắn từ Discord...";
+  pv.innerHTML = "";
+  dlBtn.style.display = "none";
+  const d = await api(`/dash/api/snapshot/${encodeURIComponent(cid)}?limit=${encodeURIComponent(limit)}`);
+  if(!d.ok){ st.textContent = "❌ " + (d.error || "Không chụp được kênh"); return; }
+  _lastSnap = d;
+  dlBtn.style.display = "";
+  st.textContent = `Đã chụp ${d.messages.length} tin nhắn từ #${d.channel.name} (${d.guild.name}) lúc ${d.captured_at}.`;
+  renderSnapshotDOM(d);
+}
+function renderSnapshotDOM(d){
+  const pv = document.getElementById("snapPreview");
+  const msgsHtml = (d.messages || []).map(m=>{
+    const av = m.avatar_url
+      ? `<img class="dc-av" src="${esc(proxyImg(m.avatar_url))}" alt="" onerror="this.style.display='none'">`
+      : `<div class="dc-av">${esc((m.author_name||"?")[0].toUpperCase())}</div>`;
+    const reply = m.reply_to
+      ? `<div class="dc-reply"><strong style="color:#dbdee1">${esc(m.reply_to.author)}</strong> ${esc((m.reply_to.content||"").slice(0,90))}</div>`
+      : "";
+    const botBadge = m.bot ? `<span class="dc-bot">APP</span>` : "";
+    const text = m.content ? `<div class="dc-text">${esc(m.content)}</div>` : "";
+    const embeds = (m.embeds || []).map(em=>`<div class="dc-embed" style="border-left-color:${esc(em.color||'#5865f2')}">
+      ${em.title ? `<div class="dc-embed-t">${esc(em.title)}</div>` : ""}
+      ${em.description ? `<div class="dc-embed-d">${esc(em.description)}</div>` : ""}
+    </div>`).join("");
+    const atts = (m.attachments || []).map(a=> a.is_image
+      ? `<img class="dc-att-img" src="${esc(proxyImg(a.url))}" alt="${esc(a.filename)}">`
+      : `<div class="dc-att-file">📎 ${esc(a.filename)}</div>`
+    ).join("");
+    const reacts = (m.reactions && m.reactions.length)
+      ? `<div class="dc-reacts">${m.reactions.map(r=>`<span class="dc-react">${esc(r.emoji)} ${r.count}</span>`).join("")}</div>`
+      : "";
+    return `<div class="dc-msg">${av}<div class="dc-body">${reply}
+      <div class="dc-head"><span class="dc-name" style="color:${esc(m.role_color||'#f2f3f5')}">${esc(m.author_name)}</span>${botBadge}<span class="dc-time">${esc(m.timestamp)}</span></div>
+      ${text}${embeds}${atts}${reacts}
+    </div></div>`;
+  }).join("");
+  pv.innerHTML = `<div class="dc-shot">
+    <div class="dc-top">
+      <div class="dc-top-title"># ${esc(d.channel.name)} <span style="font-weight:400;color:#949ba4">• ${esc(d.guild.name)}</span></div>
+      <div class="dc-top-meta">Chụp lúc ${esc(d.captured_at)}</div>
+    </div>
+    <div class="dc-msgs">${msgsHtml || '<div style="color:#949ba4">Kênh chưa có tin nhắn.</div>'}</div>
+  </div>`;
+}
+function _wrapLines(ctx, text, maxW){
+  const out = [];
+  for(const para of String(text||"").split("\n")){
+    if(!para){ out.push(""); continue; }
+    const words = para.split(" ");
+    let line = "";
+    for(const w of words){
+      const test = line ? (line + " " + w) : w;
+      if(ctx.measureText(test).width > maxW && line){ out.push(line); line = w; }
+      else line = test;
+    }
+    if(line) out.push(line);
+  }
+  return out;
+}
+function _loadImg(src){
+  return new Promise(res=>{
+    if(!src){ res(null); return; }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = ()=>res(img);
+    img.onerror = ()=>res(null);
+    img.src = src;
+  });
+}
+async function downloadSnapshotPNG(){
+  if(!_lastSnap) return;
+  const st = document.getElementById("snapStatus");
+  st.textContent = "⏳ Đang xuất ảnh PNG...";
+  const d = _lastSnap;
+  const W = 820, PAD = 20, AV = 40, TEXT_X = PAD + AV + 14, MAX_W = W - TEXT_X - PAD;
+  const tmp = document.createElement("canvas").getContext("2d");
+  tmp.font = "15px system-ui,-apple-system,sans-serif";
+
+  // Preload avatars & image attachments
+  const items = [];
+  let totalH = 60;
+  for(const m of (d.messages || [])){
+    const avImg = await _loadImg(m.avatar_url ? proxyImg(m.avatar_url) : "");
+    const textLines = m.content ? _wrapLines(tmp, m.content, MAX_W) : [];
+    const embBlocks = (m.embeds || []).map(em=>{
+      tmp.font = "bold 14px system-ui,sans-serif";
+      const tl = em.title ? _wrapLines(tmp, em.title, MAX_W - 28) : [];
+      tmp.font = "13px system-ui,sans-serif";
+      const dl = em.description ? _wrapLines(tmp, em.description, MAX_W - 28) : [];
+      return {color: em.color || "#5865f2", tl, dl, h: 16 + tl.length*19 + dl.length*18 + (tl.length&&dl.length?4:0)};
+    });
+    tmp.font = "15px system-ui,-apple-system,sans-serif";
+    const imgAtts = [];
+    for(const a of (m.attachments || [])){
+      if(a.is_image){
+        const im = await _loadImg(proxyImg(a.url));
+        if(im){
+          const scale = Math.min(1, 380 / im.width, 220 / im.height);
+          imgAtts.push({im, w: Math.round(im.width*scale), h: Math.round(im.height*scale)});
+        }
+      }
+    }
+    let bh = 22 + textLines.length * 21;
+    if(m.reply_to) bh += 18;
+    for(const eb of embBlocks) bh += eb.h + 6;
+    for(const ia of imgAtts) bh += ia.h + 8;
+    bh = Math.max(bh, AV);
+    items.push({m, avImg, textLines, embBlocks, imgAtts, bh});
+    totalH += bh + 16;
+  }
+  totalH += 14;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * 2; canvas.height = totalH * 2;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(2, 2);
+
+  // Background
+  ctx.fillStyle = "#313338"; ctx.fillRect(0, 0, W, totalH);
+  // Header bar
+  ctx.fillStyle = "#2b2d31"; ctx.fillRect(0, 0, W, 48);
+  ctx.fillStyle = "#1e1f22"; ctx.fillRect(0, 48, W, 1);
+  ctx.fillStyle = "#f2f3f5"; ctx.font = "bold 16px system-ui,sans-serif";
+  ctx.fillText(`# ${d.channel.name}  •  ${d.guild.name}`, PAD, 30);
+  ctx.fillStyle = "#949ba4"; ctx.font = "12px system-ui,sans-serif";
+  const mt = `Chụp lúc ${d.captured_at}`;
+  ctx.fillText(mt, W - PAD - ctx.measureText(mt).width, 29);
+
+  let y = 62;
+  for(const it of items){
+    const {m, avImg, textLines, embBlocks, imgAtts, bh} = it;
+    // Avatar
+    ctx.save();
+    ctx.beginPath(); ctx.arc(PAD + AV/2, y + AV/2, AV/2, 0, Math.PI*2); ctx.closePath(); ctx.clip();
+    if(avImg){ ctx.drawImage(avImg, PAD, y, AV, AV); }
+    else {
+      ctx.fillStyle = "#5865f2"; ctx.fillRect(PAD, y, AV, AV);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 17px system-ui,sans-serif";
+      const ch = (m.author_name||"?")[0].toUpperCase();
+      ctx.fillText(ch, PAD + AV/2 - ctx.measureText(ch).width/2, y + 26);
+    }
+    ctx.restore();
+
+    let cy = y;
+    if(m.reply_to){
+      ctx.fillStyle = "#949ba4"; ctx.font = "12px system-ui,sans-serif";
+      ctx.fillText(`↳ ${m.reply_to.author}: ${(m.reply_to.content||"").slice(0,75)}`, TEXT_X, cy + 12);
+      cy += 18;
+    }
+    // Name + BOT + Time
+    ctx.fillStyle = m.role_color || "#f2f3f5";
+    ctx.font = "bold 15px system-ui,sans-serif";
+    ctx.fillText(m.author_name, TEXT_X, cy + 15);
+    let nx = TEXT_X + ctx.measureText(m.author_name).width + 7;
+    if(m.bot){
+      ctx.fillStyle = "#5865f2";
+      ctx.fillRect(nx, cy + 3, 30, 14);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 9px system-ui,sans-serif";
+      ctx.fillText("APP", nx + 5, cy + 13);
+      nx += 37;
+    }
+    ctx.fillStyle = "#949ba4"; ctx.font = "11px system-ui,sans-serif";
+    ctx.fillText(m.timestamp, nx, cy + 15);
+    cy += 22;
+
+    // Text
+    ctx.fillStyle = "#dbdee1"; ctx.font = "15px system-ui,-apple-system,sans-serif";
+    for(const line of textLines){ ctx.fillText(line, TEXT_X, cy + 14); cy += 21; }
+
+    // Embeds
+    for(const eb of embBlocks){
+      ctx.fillStyle = "#2b2d31"; ctx.fillRect(TEXT_X, cy + 2, MAX_W - 10, eb.h);
+      ctx.fillStyle = eb.color; ctx.fillRect(TEXT_X, cy + 2, 4, eb.h);
+      let ey = cy + 10;
+      ctx.fillStyle = "#f2f3f5"; ctx.font = "bold 14px system-ui,sans-serif";
+      for(const l of eb.tl){ ctx.fillText(l, TEXT_X + 12, ey + 13); ey += 19; }
+      if(eb.tl.length && eb.dl.length) ey += 4;
+      ctx.fillStyle = "#dbdee1"; ctx.font = "13px system-ui,sans-serif";
+      for(const l of eb.dl){ ctx.fillText(l, TEXT_X + 12, ey + 12); ey += 18; }
+      cy += eb.h + 6;
+    }
+
+    // Image attachments
+    for(const ia of imgAtts){
+      ctx.drawImage(ia.im, TEXT_X, cy + 2, ia.w, ia.h);
+      cy += ia.h + 8;
+    }
+    y += bh + 16;
+  }
+
+  const a = document.createElement("a");
+  a.download = `discord_${d.channel.name}_${Date.now()}.png`;
+  a.href = canvas.toDataURL("image/png");
+  a.click();
+  st.textContent = `✅ Đã tải ảnh PNG (${d.messages.length} tin nhắn từ #${d.channel.name}).`;
+}
+
+
+function showToast(msg){
+  const el = document.getElementById("toast");
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(()=>el.classList.remove("show"), 2600);
+}
+function setAccent(c1, c2){
+  document.documentElement.style.setProperty("--accent", c1);
+  document.documentElement.style.setProperty("--accent2", c2);
+  try { localStorage.setItem("qt_accent", JSON.stringify([c1, c2])); } catch(e){}
+  showToast("🎨 Đã đổi màu chủ đề.");
+}
+function saveNote(){
+  try { localStorage.setItem("qt_note", document.getElementById("quickNote").value); } catch(e){}
+}
+function clearNote(){
+  document.getElementById("quickNote").value = "";
+  saveNote();
+  showToast("🧹 Đã xóa ghi chú.");
+}
+function addActLog(msg){
+  const el = document.getElementById("actLog");
+  if(!el) return;
+  const ts = new Date().toLocaleTimeString("vi-VN", {hour12:false});
+  const arr = JSON.parse(sessionStorage.getItem("qt_act") || "[]");
+  arr.unshift(`[${ts}] ${msg}`);
+  if(arr.length > 25) arr.pop();
+  sessionStorage.setItem("qt_act", JSON.stringify(arr));
+  el.innerHTML = arr.map(x=>`<div>${esc(x)}</div>`).join("");
+}
+function clearActLog(){
+  sessionStorage.removeItem("qt_act");
+  const el = document.getElementById("actLog");
+  if(el) el.innerHTML = "<div>Chưa có thao tác nào.</div>";
+}
+window.addEventListener("load", ()=>{
+  try {
+    const a = JSON.parse(localStorage.getItem("qt_accent") || "null");
+    if(a && a.length===2){
+      document.documentElement.style.setProperty("--accent", a[0]);
+      document.documentElement.style.setProperty("--accent2", a[1]);
+    }
+    const n = localStorage.getItem("qt_note");
+    if(n !== null && document.getElementById("quickNote")) document.getElementById("quickNote").value = n;
+    const arr = JSON.parse(sessionStorage.getItem("qt_act") || "[]");
+    if(arr.length && document.getElementById("actLog"))
+      document.getElementById("actLog").innerHTML = arr.map(x=>`<div>${esc(x)}</div>`).join("");
+  } catch(e){}
+  addActLog("Đã mở Dashboard Quán Trà.");
+});
 
 </script>
 </body>
@@ -1775,6 +2108,83 @@ class DashboardCog(commands.Cog, name="Dashboard"):
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=500)
 
+    async def ep_snapshot(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        cid = request.match_info.get("channel_id", "")
+        if not cid.isdigit():
+            return web.json_response({"ok": False, "error": "invalid_channel"}, status=400)
+        try:
+            limit = max(1, min(40, int(request.query.get("limit", "15"))))
+        except ValueError:
+            limit = 15
+        try:
+            ch = self.bot.get_channel(int(cid)) or await self.bot.fetch_channel(int(cid))
+            msgs = []
+            async for m in ch.history(limit=limit):
+                color = "#f2f3f5"
+                if isinstance(m.author, discord.Member) and m.author.color and m.author.color.value:
+                    color = f"#{m.author.color.value:06x}"
+                reply_to = None
+                if m.reference and isinstance(m.reference.resolved, discord.Message):
+                    rm = m.reference.resolved
+                    reply_to = {"author": rm.author.display_name, "content": rm.clean_content[:120]}
+                atts = []
+                for a in m.attachments:
+                    ct = (a.content_type or "").lower()
+                    is_img = ct.startswith("image/") or a.filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))
+                    atts.append({"url": a.url, "filename": a.filename, "is_image": is_img})
+                embeds = []
+                for em in m.embeds:
+                    ec = f"#{em.color.value:06x}" if (em.color and em.color.value) else "#5865f2"
+                    embeds.append({"title": em.title or "", "description": (em.description or "")[:600], "color": ec})
+                reacts = [{"emoji": str(r.emoji), "count": r.count} for r in m.reactions[:8]]
+                av = m.author.display_avatar.replace(size=128).url if m.author.display_avatar else ""
+                msgs.append({
+                    "id": str(m.id),
+                    "author_name": m.author.display_name,
+                    "username": str(m.author),
+                    "author_id": str(m.author.id),
+                    "bot": bool(m.author.bot),
+                    "avatar_url": av,
+                    "role_color": color,
+                    "timestamp": m.created_at.strftime("%H:%M %d/%m/%Y"),
+                    "content": m.clean_content or "",
+                    "reply_to": reply_to,
+                    "attachments": atts,
+                    "embeds": embeds,
+                    "reactions": reacts,
+                })
+            msgs.reverse()
+            g = getattr(ch, "guild", None)
+            return web.json_response({
+                "ok": True,
+                "guild": {"name": g.name if g else "DM", "icon": g.icon.url if (g and g.icon) else ""},
+                "channel": {"id": str(ch.id), "name": getattr(ch, "name", str(ch.id))},
+                "captured_at": time.strftime("%H:%M:%S %d/%m/%Y"),
+                "messages": msgs,
+            })
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_img_proxy(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.Response(status=401, text="unauthorized")
+        url = request.query.get("url", "").strip()
+        if not url.startswith(("https://cdn.discordapp.com/", "https://media.discordapp.net/")):
+            return web.Response(status=403, text="blocked host")
+        try:
+            import aiohttp
+            async with aiohttp.ClientSession() as sess:
+                async with sess.get(url, timeout=aiohttp.ClientTimeout(total=8)) as resp:
+                    if resp.status != 200:
+                        return web.Response(status=resp.status)
+                    data = await resp.read()
+                    ct = resp.headers.get("Content-Type", "image/png")
+                    return web.Response(body=data, content_type=ct.split(";")[0])
+        except Exception:
+            return web.Response(status=502)
+
     async def _start_server(self):
         try:
             app = web.Application()
@@ -1805,6 +2215,8 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             r.add_get("/dash/api/json_files", self.ep_json_files)
             r.add_get("/dash/api/json_file/{name}", self.ep_json_get)
             r.add_post("/dash/api/json_file/{name}", self.ep_json_save)
+            r.add_get("/dash/api/snapshot/{channel_id}", self.ep_snapshot)
+            r.add_get("/dash/api/img_proxy", self.ep_img_proxy)
 
             runner = web.AppRunner(app)
             await runner.setup()
