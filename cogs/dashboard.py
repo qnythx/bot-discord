@@ -1,7 +1,8 @@
-"""Web Frontend Dashboard nội bộ cho bot Quán Trà (cổng 8081, bảo vệ bằng token)."""
+"""Web Frontend Dashboard đa năng cho bot Quán Trà (cổng 8081, bảo vệ bằng token)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import platform
@@ -80,104 +81,227 @@ DASHBOARD_HTML = r"""<!doctype html>
 <style>
   :root{--bg:#0f1117;--card:#181b25;--border:#262b3a;--text:#e6e9f2;--muted:#8f98b2;--accent:#5865f2;--ok:#3ba55d;--warn:#faa61a;--bad:#ed4245}
   *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  body{margin:0;background:var(--bg);color:var(--text);padding:16px;max-width:960px;margin-inline:auto}
-  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-  h1{margin:0;font-size:1.35rem}
-  .badge{padding:4px 10px;border-radius:999px;font-size:.8rem;background:#1f3326;color:#7ee2a0;border:1px solid #2c5238}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px}
+  body{margin:0;background:var(--bg);color:var(--text);padding:14px;max-width:1020px;margin-inline:auto}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  h1{margin:0;font-size:1.3rem}
+  .badge{padding:4px 10px;border-radius:999px;font-size:.78rem;background:#1f3326;color:#7ee2a0;border:1px solid #2c5238}
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
+  .tab{background:#181b25;border:1px solid var(--border);color:var(--muted);padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;font-weight:600;font-size:.88rem}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .pane{display:none}
+  .pane.active{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:12px}
   .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
-  .label{color:var(--muted);font-size:.78rem;margin-bottom:4px}
-  .val{font-size:1.25rem;font-weight:700}
-  h2{margin:0 0 10px;font-size:1rem}
-  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  input,select,textarea,button{border-radius:10px;border:1px solid var(--border);background:#10131b;color:var(--text);padding:9px 11px;font-size:.92rem}
-  input,select,textarea{flex:1;min-width:140px}
+  .label{color:var(--muted);font-size:.76rem;margin-bottom:4px}
+  .val{font-size:1.2rem;font-weight:700}
+  h2{margin:0 0 10px;font-size:.98rem}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  input,select,textarea,button{border-radius:10px;border:1px solid var(--border);background:#10131b;color:var(--text);padding:9px 11px;font-size:.9rem}
+  input,select,textarea{flex:1;min-width:130px}
   textarea{width:100%;min-height:66px;resize:vertical}
   button{background:var(--accent);border:none;font-weight:600;cursor:pointer;padding:9px 14px}
   button.sec{background:#252a38}
+  button.ok{background:var(--ok)}
+  button.warn{background:#c97d10}
+  button.bad{background:var(--bad)}
   button:active{transform:scale(.98)}
-  .log{margin-top:8px;font-size:.85rem;color:var(--muted);white-space:pre-wrap}
-  .sec-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #202433;font-size:.88rem}
-  .sec-item:last-child{border-bottom:none}
-  .ok{color:#7ee2a0}.warn{color:#ffd166}
-  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+  .log{margin-top:8px;font-size:.84rem;color:var(--muted);white-space:pre-wrap;line-height:1.45}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #202433;font-size:.86rem}
+  .item:last-child{border-bottom:none}
+  .ok-txt{color:#7ee2a0}.warn-txt{color:#ffd166}
+  .msg{padding:8px;border:1px solid #232838;border-radius:10px;margin-bottom:8px;background:#12151f;font-size:.85rem}
+  .msg small{color:var(--muted)}
+  .scroll{max-height:300px;overflow-y:auto}
 </style>
 </head>
 <body>
 <header>
   <h1>🍵 Quán Trà • Dashboard</h1>
-  <span class="badge" id="botName">Đang tải...</span>
+  <div class="row" style="margin:0;align-items:center">
+    <span class="badge" id="botName">Đang tải...</span>
+    <button class="sec" onclick="refresh()" style="padding:5px 10px;font-size:.8rem">🔄 Làm mới</button>
+  </div>
 </header>
 
-<div class="grid">
-  <div class="card"><div class="label">Ping</div><div class="val" id="ping">-</div></div>
-  <div class="card"><div class="label">Uptime</div><div class="val" id="uptime">-</div></div>
-  <div class="card"><div class="label">Servers</div><div class="val" id="guilds">-</div></div>
-  <div class="card"><div class="label">Users</div><div class="val" id="users">-</div></div>
-  <div class="card"><div class="label">Cogs / Lệnh</div><div class="val" id="cogs">-</div></div>
-  <div class="card"><div class="label">RAM</div><div class="val" id="ram">-</div></div>
-  <div class="card"><div class="label">Ổ đĩa</div><div class="val" id="disk">-</div></div>
+<div class="tabs">
+  <div class="tab active" onclick="openTab('overview',this)">📊 Tổng quan</div>
+  <div class="tab" onclick="openTab('manage',this)">🛠️ Quản lý Bot</div>
+  <div class="tab" onclick="openTab('servers',this)">🏠 Server & Tin nhắn</div>
+  <div class="tab" onclick="openTab('github',this)">🐙 GitHub & Bảo mật</div>
 </div>
 
-<div class="two">
-  <div class="card">
-    <h2>🔄 Reload Cog</h2>
-    <div class="row">
-      <select id="cogSelect"><option value="all">Tất cả cogs</option></select>
-      <button onclick="reloadCog()">Reload</button>
-    </div>
-    <div class="log" id="reloadLog"></div>
+<!-- OVERVIEW -->
+<div id="pane-overview" class="pane active">
+  <div class="grid">
+    <div class="card"><div class="label">Ping</div><div class="val" id="ping">-</div></div>
+    <div class="card"><div class="label">Uptime</div><div class="val" id="uptime">-</div></div>
+    <div class="card"><div class="label">Servers</div><div class="val" id="guilds">-</div></div>
+    <div class="card"><div class="label">Users</div><div class="val" id="users">-</div></div>
+    <div class="card"><div class="label">Cogs / Lệnh</div><div class="val" id="cogs">-</div></div>
+    <div class="card"><div class="label">RAM</div><div class="val" id="ram">-</div></div>
+    <div class="card"><div class="label">Ổ đĩa</div><div class="val" id="disk">-</div></div>
+    <div class="card"><div class="label">Hệ điều hành</div><div class="val" id="osinfo" style="font-size:.95rem">-</div></div>
   </div>
-
   <div class="card">
-    <h2>🟢 Trạng thái bot</h2>
-    <div class="row">
-      <select id="statusMode">
-        <option value="online">Online</option>
-        <option value="idle">Idle</option>
-        <option value="dnd">DND</option>
-      </select>
-      <select id="actType">
-        <option value="streaming">Streaming</option>
-        <option value="playing">Playing</option>
-        <option value="listening">Listening</option>
-        <option value="watching">Watching</option>
-      </select>
+    <h2>⚡ Thao tác nhanh</h2>
+    <div class="row" style="margin:0">
+      <button onclick="quickReloadAll()">🔄 Reload tất cả Cogs</button>
+      <button class="ok" onclick="openTab('github',document.querySelectorAll('.tab')[3])">🐙 Backup GitHub</button>
+      <button class="sec" onclick="toggleAuto()">⏱ Tự làm mới: <span id="autoTxt">BẬT</span></button>
     </div>
-    <div class="row">
-      <input id="actText" placeholder="Quán Trà • t!help">
-      <button onclick="setPresence()">Cập nhật</button>
-    </div>
-    <div class="log" id="presenceLog"></div>
+    <div class="log" id="quickLog"></div>
   </div>
 </div>
 
-<div class="two">
-  <div class="card">
-    <h2>💬 Gửi tin nhắn nhanh</h2>
-    <div class="row">
-      <input id="channelId" placeholder="Channel ID">
+<!-- MANAGE -->
+<div id="pane-manage" class="pane">
+  <div class="two">
+    <div class="card">
+      <h2>🔄 Reload / Load Cog</h2>
+      <div class="row">
+        <select id="cogSelect"><option value="all">Tất cả cogs</option></select>
+        <button onclick="reloadCog()">Reload</button>
+      </div>
+      <div class="row">
+        <input id="customCog" placeholder="Hoặc nhập tên cog (vd: status)">
+        <button class="sec" onclick="loadCustomCog()">Nạp</button>
+      </div>
+      <div class="log" id="reloadLog"></div>
     </div>
-    <textarea id="msgText" placeholder="Nội dung tin nhắn..."></textarea>
-    <div class="row" style="margin-top:8px;margin-bottom:0">
-      <button onclick="sendMsg()">Gửi</button>
+
+    <div class="card">
+      <h2>🟢 Trạng thái bot (Presence)</h2>
+      <div class="row">
+        <select id="statusMode">
+          <option value="online">Online</option>
+          <option value="idle">Idle</option>
+          <option value="dnd">DND</option>
+        </select>
+        <select id="actType">
+          <option value="streaming">Streaming</option>
+          <option value="playing">Playing</option>
+          <option value="listening">Listening</option>
+          <option value="watching">Watching</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="actText" placeholder="Quán Trà • t!help">
+        <button onclick="setPresence()">Cập nhật</button>
+      </div>
+      <div class="log" id="presenceLog"></div>
     </div>
-    <div class="log" id="sendLog"></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>💬 Gửi tin nhắn / DM</h2>
+      <div class="row">
+        <select id="sendTargetType">
+          <option value="channel">Kênh (Channel ID)</option>
+          <option value="dm">Tin nhắn riêng (User ID)</option>
+        </select>
+        <input id="sendTargetId" placeholder="ID kênh hoặc ID user">
+      </div>
+      <textarea id="msgText" placeholder="Nội dung tin nhắn..."></textarea>
+      <div class="row" style="margin-top:8px;margin-bottom:0">
+        <button onclick="sendMsg()">Gửi</button>
+      </div>
+      <div class="log" id="sendLog"></div>
+    </div>
+
+    <div class="card">
+      <h2>🏗️ Tạo kênh & Khóa server</h2>
+      <div class="row">
+        <select id="manageGuildSelect"></select>
+      </div>
+      <div class="row">
+        <input id="newChName" placeholder="Tên kênh mới">
+        <select id="newChType" style="max-width:120px">
+          <option value="text">Text</option>
+          <option value="voice">Voice</option>
+          <option value="category">Category</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="newChCat" placeholder="Category ID (tùy chọn)">
+        <button onclick="createChannel()">Tạo kênh</button>
+      </div>
+      <div class="row" style="margin-bottom:0">
+        <button class="bad" onclick="lockdownGuild()">🔒 Ẩn toàn bộ kênh khỏi @everyone</button>
+      </div>
+      <div class="log" id="chLog"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SERVERS & MESSAGES -->
+<div id="pane-servers" class="pane">
+  <div class="two">
+    <div class="card">
+      <h2>🏠 Danh sách server</h2>
+      <div id="guildList" class="scroll">Đang tải...</div>
+    </div>
+    <div class="card">
+      <h2>📺 Kênh & Role của server đang chọn</h2>
+      <div id="guildDetail" class="scroll log">Chọn 1 server bên trái để xem.</div>
+    </div>
   </div>
 
   <div class="card">
-    <h2>🛡️ Kiểm tra file cấu hình nhạy cảm</h2>
-    <div id="secList" class="log">Đang quét...</div>
+    <h2>📨 Xem / Xóa tin nhắn kênh</h2>
+    <div class="row">
+      <input id="viewChId" placeholder="Channel ID">
+      <input id="viewLimit" type="number" value="15" min="1" max="50" style="max-width:90px">
+      <button onclick="loadMessages()">Tải tin</button>
+      <button class="bad" onclick="purgeMessages()">Xóa hàng loạt</button>
+    </div>
+    <div id="msgList" class="scroll"></div>
+  </div>
+</div>
+
+<!-- GITHUB & SECURITY -->
+<div id="pane-github" class="pane">
+  <div class="two">
+    <div class="card">
+      <h2>🐙 GitHub Backup</h2>
+      <div class="log" id="ghStatus" style="margin-top:0;margin-bottom:10px">Đang kiểm tra cấu hình...</div>
+      <div class="row">
+        <button class="ok" onclick="ghBackup()">⬆️ Push code lên GitHub</button>
+        <button class="warn" onclick="ghCleanJson()">🧹 Xóa file .json trên GitHub</button>
+      </div>
+      <div class="log" id="ghLog">An toàn: tự bỏ qua toàn bộ file .json, SMTP, token, cookie, .env và che secret trước khi đẩy.</div>
+    </div>
+
+    <div class="card">
+      <h2>🛡️ Kiểm tra file nhạy cảm cục bộ</h2>
+      <div id="secList" class="log">Đang quét...</div>
+      <div class="row" style="margin-top:12px;margin-bottom:0">
+        <button class="bad" onclick="resetToken()">🔑 Đổi token Dashboard mới</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
+let autoOn = true;
 const hdr = () => ({"X-Dash-Token": TOKEN, "Content-Type": "application/json"});
+
+function openTab(id, el){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));
+  if(el) el.classList.add("active");
+  document.getElementById("pane-"+id).classList.add("active");
+}
 
 function fmtUp(s){
   const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
   return (d?d+"d ":"")+h+"h "+m+"m";
+}
+
+function esc(s){
+  return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 
 async function api(path, opts={}){
@@ -190,7 +314,7 @@ async function api(path, opts={}){
 
 async function refresh(){
   const d = await api("/dash/api/state");
-  if(!d.ok){document.getElementById("botName").textContent="Token không hợp lệ";return;}
+  if(!d.ok){document.getElementById("botName").textContent="Token sai";return;}
   document.getElementById("botName").textContent = d.bot.name || "Online";
   document.getElementById("ping").textContent = d.bot.ping_ms + " ms";
   document.getElementById("uptime").textContent = fmtUp(d.bot.uptime_seconds);
@@ -199,20 +323,45 @@ async function refresh(){
   document.getElementById("cogs").textContent = d.bot.cogs + " / " + d.bot.commands;
   document.getElementById("ram").textContent = d.system.ram ? d.system.ram.percent + "%" : "N/A";
   document.getElementById("disk").textContent = d.system.disk.percent + "%";
+  document.getElementById("osinfo").textContent = d.system.os;
 
   const sel = document.getElementById("cogSelect");
-  const cur = sel.value || "all";
   if(sel.options.length <= 1){
     d.extensions.forEach(ext=>{
       const o=document.createElement("option");o.value=ext;o.textContent=ext;sel.appendChild(o);
     });
-    sel.value = cur;
   }
 
-  const sec = document.getElementById("secList");
-  sec.innerHTML = d.security.map(x=>
-    `<div class="sec-item"><span>${x.file}</span><span class="${x.exists?'warn':'ok'}">${x.exists?'Đang tồn tại cục bộ (giữ kín)':'Không có'}</span></div>`
+  const gsel = document.getElementById("manageGuildSelect");
+  const curG = gsel.value;
+  gsel.innerHTML = d.guilds.map(g=>`<option value="${g.id}">${esc(g.name)} (${g.member_count})</option>`).join("");
+  if(curG) gsel.value = curG;
+
+  document.getElementById("guildList").innerHTML = d.guilds.map(g=>
+    `<div class="item"><div><strong>${esc(g.name)}</strong><br><small style="color:var(--muted)">${g.id} • ${g.member_count} tv</small></div><button class="sec" onclick="inspectGuild('${g.id}')">Xem</button></div>`
+  ).join("") || "Không có server.";
+
+  document.getElementById("secList").innerHTML = d.security.map(x=>
+    `<div class="item"><span>${esc(x.file)}</span><span class="${x.exists?'warn-txt':'ok-txt'}">${x.exists?'Đang có cục bộ (giữ kín)':'Không có'}</span></div>`
   ).join("");
+
+  const gh = d.github;
+  document.getElementById("ghStatus").textContent = gh.available
+    ? (gh.configured ? `Repo: ${gh.repo} (${gh.branch}) • Sẵn sàng backup` : "GitHubSync đang chạy nhưng chưa cấu hình (dùng t!ghsetup).")
+    : "Chưa nạp cog GitHubSync.";
+}
+
+function toggleAuto(){
+  autoOn = !autoOn;
+  document.getElementById("autoTxt").textContent = autoOn ? "BẬT" : "TẮT";
+}
+
+async function quickReloadAll(){
+  const log = document.getElementById("quickLog");
+  log.textContent = "Đang reload tất cả cogs...";
+  const d = await api("/dash/api/reload", {method:"POST", body:JSON.stringify({cog:"all"})});
+  log.textContent = d.ok ? `✅ Thành công: ${d.reloaded.length} | Lỗi: ${d.failed.length}` : "❌ " + d.error;
+  refresh();
 }
 
 async function reloadCog(){
@@ -220,7 +369,16 @@ async function reloadCog(){
   const log = document.getElementById("reloadLog");
   log.textContent = "Đang reload...";
   const d = await api("/dash/api/reload", {method:"POST", body:JSON.stringify({cog:ext})});
-  log.textContent = d.ok ? ("✅ Xong: " + JSON.stringify(d.reloaded || d.extension) + (d.failed?.length? "\n⚠️ Lỗi: "+d.failed.join(", "):"")) : ("❌ " + d.error);
+  log.textContent = d.ok ? ("✅ Xong: " + (d.extension || `${d.reloaded.length} ok, ${d.failed.length} lỗi`)) : ("❌ " + d.error);
+  refresh();
+}
+
+async function loadCustomCog(){
+  const c = document.getElementById("customCog").value.trim();
+  if(!c) return;
+  const log = document.getElementById("reloadLog");
+  const d = await api("/dash/api/reload", {method:"POST", body:JSON.stringify({cog:c})});
+  log.textContent = d.ok ? ("✅ Đã nạp/reload: " + d.extension) : ("❌ " + d.error);
   refresh();
 }
 
@@ -239,19 +397,101 @@ async function setPresence(){
 
 async function sendMsg(){
   const log = document.getElementById("sendLog");
-  const d = await api("/dash/api/send", {
-    method:"POST",
-    body:JSON.stringify({
-      channel_id: document.getElementById("channelId").value.trim(),
-      content: document.getElementById("msgText").value.trim()
-    })
-  });
-  log.textContent = d.ok ? "✅ Đã gửi tin nhắn!" : ("❌ " + d.error);
+  const t = document.getElementById("sendTargetType").value;
+  const id = document.getElementById("sendTargetId").value.trim();
+  const content = document.getElementById("msgText").value.trim();
+  const d = await api("/dash/api/send", {method:"POST", body:JSON.stringify({target_type:t, target_id:id, content})});
+  log.textContent = d.ok ? "✅ Đã gửi thành công!" : ("❌ " + d.error);
   if(d.ok) document.getElementById("msgText").value = "";
 }
 
+async function createChannel(){
+  const log = document.getElementById("chLog");
+  const d = await api("/dash/api/channel/create", {
+    method:"POST",
+    body:JSON.stringify({
+      guild_id: document.getElementById("manageGuildSelect").value,
+      name: document.getElementById("newChName").value.trim(),
+      type: document.getElementById("newChType").value,
+      category_id: document.getElementById("newChCat").value.trim(),
+    })
+  });
+  log.textContent = d.ok ? `✅ Đã tạo kênh #${d.name} (${d.id})` : ("❌ " + d.error);
+}
+
+async function lockdownGuild(){
+  if(!confirm("Ẩn toàn bộ kênh/voice/danh mục khỏi @everyone trong server này?")) return;
+  const log = document.getElementById("chLog");
+  log.textContent = "Đang khóa server...";
+  const d = await api("/dash/api/guild/lockdown", {
+    method:"POST",
+    body:JSON.stringify({guild_id: document.getElementById("manageGuildSelect").value})
+  });
+  log.textContent = d.ok ? `🔒 Đã ẩn: ${d.locked} kênh | Lỗi: ${d.failed}` : ("❌ " + d.error);
+}
+
+async function inspectGuild(gid){
+  const el = document.getElementById("guildDetail");
+  el.textContent = "Đang tải...";
+  const d = await api("/dash/api/guild/" + gid);
+  if(!d.ok){el.textContent = "❌ " + d.error; return;}
+  el.innerHTML =
+    `<strong>${esc(d.name)}</strong> (${d.channels.length} kênh • ${d.roles.length} roles)<br><br>` +
+    `<strong>Kênh:</strong><br>` +
+    d.channels.map(c=>`• ${esc(c.name)} <small>(${c.type} | ${c.id})</small>`).join("<br>") +
+    `<br><br><strong>Roles:</strong><br>` +
+    d.roles.slice(0,25).map(r=>`• ${esc(r.name)} <small>(${r.members} tv)</small>`).join("<br>");
+}
+
+async function loadMessages(){
+  const cid = document.getElementById("viewChId").value.trim();
+  const limit = document.getElementById("viewLimit").value || 15;
+  const box = document.getElementById("msgList");
+  if(!cid) return;
+  box.innerHTML = "<div class='log'>Đang tải tin...</div>";
+  const d = await api(`/dash/api/channel/${cid}/messages?limit=${limit}`);
+  if(!d.ok){box.innerHTML = `<div class='log'>❌ ${esc(d.error)}</div>`; return;}
+  box.innerHTML = d.messages.map(m=>
+    `<div class="msg"><div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(m.author)}</strong><button class="bad" style="padding:2px 8px;font-size:.74rem" onclick="delMsg('${cid}','${m.id}')">Xóa</button></div><div style="margin:4px 0">${esc(m.content || "[embed/file]")}</div><small>${m.id}</small></div>`
+  ).join("") || "<div class='log'>Trống.</div>";
+}
+
+async function delMsg(cid, mid){
+  const d = await api(`/dash/api/channel/${cid}/messages/${mid}`, {method:"DELETE"});
+  if(d.ok) loadMessages();
+}
+
+async function purgeMessages(){
+  const cid = document.getElementById("viewChId").value.trim();
+  const limit = Number(document.getElementById("viewLimit").value || 10);
+  if(!cid || !confirm(`Xóa ${limit} tin nhắn gần nhất trong kênh ${cid}?`)) return;
+  const d = await api(`/dash/api/channel/${cid}/purge`, {method:"POST", body:JSON.stringify({limit})});
+  if(d.ok) loadMessages();
+}
+
+async function ghBackup(){
+  const log = document.getElementById("ghLog");
+  log.textContent = "⏳ Đang backup code lên GitHub (bỏ qua toàn bộ .json & secret)...";
+  const d = await api("/dash/api/github/backup", {method:"POST"});
+  log.textContent = d.ok ? `✅ Backup xong! Thành công: ${d.uploaded} | Lỗi: ${d.failed} | Đã bỏ qua nhạy cảm: ${d.skipped}\n${d.note||""}` : ("❌ " + d.error);
+}
+
+async function ghCleanJson(){
+  if(!confirm("Xóa toàn bộ file .json trên repo GitHub?")) return;
+  const log = document.getElementById("ghLog");
+  log.textContent = "⏳ Đang quét & xóa file .json trên GitHub...";
+  const d = await api("/dash/api/github/cleanjson", {method:"POST"});
+  log.textContent = d.ok ? `🧹 Đã xóa: ${d.deleted} | Lỗi: ${d.failed}\n${d.note||""}` : ("❌ " + d.error);
+}
+
+async function resetToken(){
+  if(!confirm("Đổi token Dashboard mới? Link cũ sẽ hết hiệu lực ngay.")) return;
+  const d = await api("/dash/api/reset_token", {method:"POST"});
+  if(d.ok) alert("Đã đổi token mới! Hãy gõ t!frontend hoặc /frontend trên Discord để lấy link mới.");
+}
+
 refresh();
-setInterval(refresh, 10000);
+setInterval(()=>{ if(autoOn) refresh(); }, 10000);
 </script>
 </body>
 </html>
@@ -271,7 +511,7 @@ class DashLinkView(discord.ui.View):
 
 
 class DashboardCog(commands.Cog, name="Dashboard"):
-    """Frontend web nội bộ (cổng 8081) bảo vệ bằng token riêng."""
+    """Frontend web nội bộ đa năng (cổng 8081) bảo vệ bằng token riêng."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -323,6 +563,16 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             f"-# Chỉ mở được khi chung Wi-Fi với máy tính bảng (hoặc qua Tailscale/Cloudflare Tunnel). Tuyệt đối không gửi link này ra ngoài!"
         )
 
+    def _get_gh_cog(self):
+        return self.bot.get_cog("GitHubSyncCog") or self.bot.get_cog("GitHubSync") or self.bot.get_cog("github_sync")
+
+    async def _read_json(self, request: web.Request) -> dict:
+        try:
+            body = await request.json()
+            return body if isinstance(body, dict) else {}
+        except Exception:
+            return {}
+
     async def ep_index(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
             return web.Response(
@@ -336,6 +586,13 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         now = time.time()
         du = shutil.disk_usage(".")
+        gh_cog = self._get_gh_cog()
+        gh_info = {
+            "available": gh_cog is not None,
+            "configured": bool(gh_cog and getattr(gh_cog, "_configured", lambda: False)()),
+            "repo": getattr(gh_cog, "repo", "") if gh_cog else "",
+            "branch": getattr(gh_cog, "branch", "") if gh_cog else "",
+        }
         return web.json_response({
             "ok": True,
             "bot": {
@@ -350,21 +607,21 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             "system": {
                 "os": f"{platform.system()} {platform.machine()}",
                 "ram": _read_ram(),
-                "disk": {
-                    "percent": round(du.used / du.total * 100.0, 1) if du.total else 0.0,
-                },
+                "disk": {"percent": round(du.used / du.total * 100.0, 1) if du.total else 0.0},
             },
+            "guilds": [
+                {"id": str(g.id), "name": g.name, "member_count": g.member_count or 0}
+                for g in self.bot.guilds
+            ],
             "extensions": sorted(self.bot.extensions.keys()),
             "security": [{"file": fn, "exists": os.path.exists(fn)} for fn in SENSITIVE_FILES],
+            "github": gh_info,
         })
 
     async def ep_reload(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
+        body = await self._read_json(request)
         target = str(body.get("cog", "")).strip()
         if not target:
             return web.json_response({"ok": False, "error": "missing_cog"}, status=400)
@@ -390,10 +647,7 @@ class DashboardCog(commands.Cog, name="Dashboard"):
     async def ep_presence(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
+        body = await self._read_json(request)
         st_map = {"online": discord.Status.online, "idle": discord.Status.idle, "dnd": discord.Status.dnd}
         status = st_map.get(str(body.get("status", "online")).lower(), discord.Status.online)
         act_type = str(body.get("type", "streaming")).lower()
@@ -414,31 +668,192 @@ class DashboardCog(commands.Cog, name="Dashboard"):
     async def ep_send(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
-        cid = str(body.get("channel_id", "")).strip()
+        body = await self._read_json(request)
+        target_type = str(body.get("target_type", "channel")).lower()
+        tid = str(body.get("target_id", "")).strip()
         content = str(body.get("content", "")).strip()
-        if not cid.isdigit() or not content:
-            return web.json_response({"ok": False, "error": "missing_channel_or_content"}, status=400)
-        ch = self.bot.get_channel(int(cid))
-        if ch is None:
+        if not tid.isdigit() or not content:
+            return web.json_response({"ok": False, "error": "missing_target_or_content"}, status=400)
+        try:
+            if target_type == "dm":
+                u = self.bot.get_user(int(tid)) or await self.bot.fetch_user(int(tid))
+                await u.send(content[:2000])
+            else:
+                ch = self.bot.get_channel(int(tid)) or await self.bot.fetch_channel(int(tid))
+                await ch.send(content[:2000])
+            return web.json_response({"ok": True})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_guild_detail(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        gid = request.match_info.get("guild_id", "")
+        g = self.bot.get_guild(int(gid)) if gid.isdigit() else None
+        if not g:
+            return web.json_response({"ok": False, "error": "guild_not_found"}, status=404)
+        return web.json_response({
+            "ok": True,
+            "name": g.name,
+            "channels": [{"id": str(c.id), "name": c.name, "type": str(c.type)} for c in g.channels],
+            "roles": [
+                {"id": str(r.id), "name": r.name, "members": len(r.members)}
+                for r in sorted(g.roles, key=lambda x: x.position, reverse=True)
+            ],
+        })
+
+    async def ep_create_channel(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        body = await self._read_json(request)
+        gid = str(body.get("guild_id", "")).strip()
+        name = str(body.get("name", "")).strip()
+        ctype = str(body.get("type", "text")).lower()
+        cat_raw = str(body.get("category_id", "")).strip()
+        g = self.bot.get_guild(int(gid)) if gid.isdigit() else None
+        if not g or not name:
+            return web.json_response({"ok": False, "error": "missing_guild_or_name"}, status=400)
+        cat = g.get_channel(int(cat_raw)) if cat_raw.isdigit() else None
+        if cat is not None and not isinstance(cat, discord.CategoryChannel):
+            cat = None
+        try:
+            if ctype == "voice":
+                ch = await g.create_voice_channel(name=name, category=cat)
+            elif ctype == "category":
+                ch = await g.create_category(name=name)
+            else:
+                ch = await g.create_text_channel(name=name, category=cat)
+            return web.json_response({"ok": True, "id": str(ch.id), "name": ch.name})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_lockdown(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        body = await self._read_json(request)
+        gid = str(body.get("guild_id", "")).strip()
+        g = self.bot.get_guild(int(gid)) if gid.isdigit() else None
+        if not g:
+            return web.json_response({"ok": False, "error": "guild_not_found"}, status=404)
+        owner = g.get_member(OWNER_ID) or (g.get_member(self.bot.owner_id) if self.bot.owner_id else None)
+        ok, fail = 0, 0
+        for ch in g.channels:
             try:
-                ch = await self.bot.fetch_channel(int(cid))
-            except discord.HTTPException:
-                return web.json_response({"ok": False, "error": "channel_not_found"}, status=404)
-        await ch.send(content[:2000])
+                ow = ch.overwrites_for(g.default_role)
+                ow.view_channel = False
+                await ch.set_permissions(g.default_role, overwrite=ow)
+                await ch.set_permissions(g.me, view_channel=True)
+                if owner:
+                    await ch.set_permissions(owner, view_channel=True)
+                ok += 1
+            except Exception:
+                fail += 1
+            await asyncio.sleep(0.25)
+        return web.json_response({"ok": True, "locked": ok, "failed": fail})
+
+    async def ep_messages(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        cid = request.match_info.get("channel_id", "")
+        if not cid.isdigit():
+            return web.json_response({"ok": False, "error": "invalid_channel"}, status=400)
+        try:
+            limit = max(1, min(50, int(request.query.get("limit", "15"))))
+        except ValueError:
+            limit = 15
+        try:
+            ch = self.bot.get_channel(int(cid)) or await self.bot.fetch_channel(int(cid))
+            msgs = []
+            async for m in ch.history(limit=limit):
+                msgs.append({"id": str(m.id), "author": str(m.author), "content": m.content})
+            return web.json_response({"ok": True, "messages": msgs})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_delete_message(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        cid = request.match_info.get("channel_id", "")
+        mid = request.match_info.get("message_id", "")
+        try:
+            ch = self.bot.get_channel(int(cid)) or await self.bot.fetch_channel(int(cid))
+            msg = await ch.fetch_message(int(mid))
+            await msg.delete()
+            return web.json_response({"ok": True})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_purge(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        cid = request.match_info.get("channel_id", "")
+        body = await self._read_json(request)
+        limit = max(1, min(50, int(body.get("limit", 10))))
+        try:
+            ch = self.bot.get_channel(int(cid)) or await self.bot.fetch_channel(int(cid))
+            deleted = await ch.purge(limit=limit)
+            return web.json_response({"ok": True, "deleted": len(deleted)})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_github_backup(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        gh = self._get_gh_cog()
+        if not gh:
+            return web.json_response({"ok": False, "error": "github_sync_not_loaded"}, status=404)
+        try:
+            res = await gh.run_full_backup(reason="Dashboard backup")
+            uploaded, failed, skipped, note = res
+            return web.json_response({
+                "ok": True,
+                "uploaded": uploaded,
+                "failed": failed,
+                "skipped": skipped,
+                "note": note,
+            })
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_github_cleanjson(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        gh = self._get_gh_cog()
+        if not gh:
+            return web.json_response({"ok": False, "error": "github_sync_not_loaded"}, status=404)
+        try:
+            res = await gh.delete_all_json_on_github()
+            deleted, failed, note, _ = res
+            return web.json_response({"ok": True, "deleted": deleted, "failed": failed, "note": note})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_reset_token(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        self.token = secrets.token_urlsafe(20)
+        self._save_config()
         return web.json_response({"ok": True})
 
     async def _start_server(self):
         try:
             app = web.Application()
-            app.router.add_get("/", self.ep_index)
-            app.router.add_get("/dash/api/state", self.ep_state)
-            app.router.add_post("/dash/api/reload", self.ep_reload)
-            app.router.add_post("/dash/api/presence", self.ep_presence)
-            app.router.add_post("/dash/api/send", self.ep_send)
+            r = app.router
+            r.add_get("/", self.ep_index)
+            r.add_get("/dash/api/state", self.ep_state)
+            r.add_post("/dash/api/reload", self.ep_reload)
+            r.add_post("/dash/api/presence", self.ep_presence)
+            r.add_post("/dash/api/send", self.ep_send)
+            r.add_get("/dash/api/guild/{guild_id}", self.ep_guild_detail)
+            r.add_post("/dash/api/channel/create", self.ep_create_channel)
+            r.add_post("/dash/api/guild/lockdown", self.ep_lockdown)
+            r.add_get("/dash/api/channel/{channel_id}/messages", self.ep_messages)
+            r.add_delete("/dash/api/channel/{channel_id}/messages/{message_id}", self.ep_delete_message)
+            r.add_post("/dash/api/channel/{channel_id}/purge", self.ep_purge)
+            r.add_post("/dash/api/github/backup", self.ep_github_backup)
+            r.add_post("/dash/api/github/cleanjson", self.ep_github_cleanjson)
+            r.add_post("/dash/api/reset_token", self.ep_reset_token)
+
             runner = web.AppRunner(app)
             await runner.setup()
             site = web.TCPSite(runner, "0.0.0.0", DASH_PORT)
