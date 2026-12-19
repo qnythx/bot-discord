@@ -1,437 +1,376 @@
+"""Lệnh help tương tác (chuyển trang + dropdown chọn lệnh, tách riêng Owner) cho Quán Trà."""
+
+from typing import Dict, List, Optional, Tuple
+
 import discord
 from discord.ext import commands
 
 OWNER_ID = 1278867909229285448
 SUPPORT_URL = "https://discord.gg/bF66fabeCU"
+PREFIX = "t!"
 
-
-def cmd(name, usage, desc, aliases=None, perm=None):
-    return {"name": name, "usage": usage, "desc": desc, "aliases": aliases or [], "perm": perm}
-
-
-# Mỗi danh mục: tên gọi khác, tiêu đề, màu, mô tả, các nhóm lệnh (tiêu đề nhóm, danh sách lệnh)
-CATEGORIES = {
-    "ai": {
-        "names": ["ai"],
-        "icon": "🤖",
-        "title": "Trò Chuyện Cùng AI (Gemini)",
-        "color": "blue",
-        "text": (
-            "Bot hỗ trợ trả lời tự động bằng **Gemini 2.5 Flash**.\n\n"
-            "• **Cách chat:**\n"
-            "  - Trò chuyện trực tiếp tại các kênh AI cấu hình sẵn.\n"
-            "  - Tag tên bot `@Quán Trà <nội_dung>` ở bất kỳ kênh nào.\n"
-            "  - Reply (trả lời) lại tin nhắn của bot."
-        ),
-        "summary": "Hỏi đáp với Gemini AI tại kênh cấu hình, tag bot hoặc reply bot.",
-        "sections": [],
-    },
-    "eco": {
-        "names": ["eco", "economy", "kinhte"],
-        "icon": "🪙",
-        "title": "Hệ Thống Kinh Tế (qtcoin)",
-        "color": "gold",
-        "sections": [
-            (None, [
-                cmd("bal", "bal [member]", "Xem số dư qtcoin của bạn hoặc người khác."),
-                cmd("work", "work", "Làm việc kiếm qtcoin (hồi chiêu 30 giây)."),
-                cmd("pay", "pay <member> <số_tiền>", "Chuyển qtcoin cho thành viên khác."),
-                cmd("add", "add <member> <số_tiền>", "Cộng thêm qtcoin cho ai đó.", perm="Administrator"),
-                cmd("remove", "remove <member> <số_tiền>", "Trừ bớt qtcoin của ai đó.", ["rem"], "Administrator"),
-            ]),
-            ("🎰 Cờ bạc (cược qtcoin, không phải tiền thật)", [
-                cmd("cf", "cf <sap|ngua> <số_tiền>", "Cược Sấp/Ngửa, thắng x2.", ["coinflipbet"]),
-                cmd("dendo", "dendo <do|den> <số_tiền>", "Cược Đỏ/Đen, thắng x2.", ["dd"]),
-                cmd("taixiu", "taixiu <tai|xiu> <số_tiền>", "Cược Tài/Xỉu (3 xúc xắc), thắng x2. Ra Bão thì nhà cái luôn thắng.", ["tx"]),
-            ]),
-        ],
-    },
-    "mod": {
-        "names": ["mod", "admin", "moderation", "quantri"],
-        "icon": "🛡️",
-        "title": "Lệnh Quản Trị & Cảnh Cáo",
-        "color": "red",
-        "sections": [
-            (None, [
-                cmd("warn", "warn <member> [lý_do]", "Cảnh cáo thành viên (tự kick nếu đạt giới hạn).", perm="Kick Members"),
-                cmd("warn_setup", "warn_setup <số_lần>", "Cài số lần warn tối đa trước khi bị kick.", perm="Administrator"),
-                cmd("kick", "kick <member> [lý_do]", "Kick thành viên ra khỏi server.", perm="Kick Members"),
-                cmd("ban", "ban <member> [lý_do]", "Ban (cấm) thành viên.", perm="Ban Members"),
-                cmd("softban", "softban <member> [ngày=1] [lý_do]", "Ban rồi unban ngay để xóa sạch tin nhắn gần đây.", perm="Ban Members"),
-                cmd("honeypotsetup", "honeypotsetup", "Menu setup kênh bẫy Honeypot chống spam/tài khoản bị hack.", ["honeypot", "hpsetup"], perm="Administrator"),
-                cmd("honeypot_wl", "honeypot_wl <add|remove|list> [@user|@role]", "Quản lý danh sách miễn trừ Honeypot.", ["hpwl"], perm="Administrator"),
-                cmd("rolesetup", "rolesetup", "Menu setup bảng nút nhận Role tự động.", ["selfrole"], perm="Manage Roles"),
-                cmd("role", "role <add|remove|info> ...", "Cấp, gỡ hoặc xem thông tin Role.", perm="Manage Roles"),
-                cmd("roleaddall", "roleaddall <role> [all|humans]", "Cấp Role cho toàn bộ thành viên server.", perm="Manage Roles"),
-                cmd("welcomesetup", "welcomesetup", "Menu setup Chào mừng, Tạm biệt và Welcome DM.", ["wsetup", "goodbyesetup"], perm="Administrator"),
-                cmd("countsetup", "countsetup", "Menu setup 3 kênh đếm All Members, Members, Bots.", perm="Administrator"),
-                cmd("arsetup", "arsetup", "Menu setup AutoResponder tự động trả lời từ khóa.", perm="Administrator"),
-                cmd("stickysetup", "stickysetup", "Menu setup Sticky Message ghim cuối kênh.", ["sticky"], perm="Manage Messages"),
-                cmd("partnersetup", "partnersetup", "Menu setup quản lý Server Partner (kênh, role, log, mẫu Ad).", ["psetup"], perm="Administrator"),
-                cmd("partner", "partner [@đại_diện] <link/nội_dung>", "Đăng bài Partner & cấp role đối tác.", ["addpartner"]),
-                cmd("partnerlist", "partnerlist", "Xem lịch sử đối tác Partner và BXH (`t!partnertop`, `t!partnerad`).", ["plist"]),
-                cmd("clear", "clear <số_lượng>", "Xóa tin nhắn trong kênh (1-10000).", ["purge", "xoa"], "Manage Messages"),
-                cmd("say", "say <nội_dung>", "Bot gửi lại nội dung bạn nhập và xóa tin nhắn gốc.", perm="Manage Messages"),
-                cmd("dm", "dm <id_người_dùng> <nội_dung>", "Gửi tin nhắn riêng (DM) tới 1 người dùng bất kỳ bằng ID.", perm="Administrator"),
-                cmd("backup", "backup", "Sao lưu dữ liệu warns/kinh tế/nhật ký (bot_data.json) thành file để tải về.", perm="Administrator"),
-            ]),
-        ],
-    },
-    "util": {
-        "names": ["util", "utility", "tienich"],
-        "icon": "⚙️",
-        "title": "Lệnh Tiện Ích & Thông Tin",
-        "color": "purple",
-        "sections": [
-            (None, [
-                cmd("help", "help [danh_mục | lệnh]", "Mở bảng trợ giúp này."),
-                cmd("ping", "ping", "Kiểm tra độ trễ (ping) của bot."),
-                cmd("in4", "in4 [member]", "Xem thông tin chi tiết tài khoản Discord.", ["userinfo", "whois"]),
-                cmd("avatar", "avatar [member]", "Xem và tải ảnh đại diện kích thước lớn.", ["av"]),
-                cmd("serverinfo", "serverinfo", "Xem thông tin tổng quan về server hiện tại.", ["server", "svin4"]),
-                cmd("membercount", "membercount", "Xem nhanh tổng thành viên (cả bot), người và bot.", ["mc"]),
-                cmd("snipe", "snipe [stt]", "Xem chi tiết tin nhắn vừa bị xóa trong kênh."),
-                cmd("steal", "steal <emoji|link>", "Cướp emoji từ server khác về server này.", ["stealemoji"], perm="Manage Emojis"),
-                cmd("gayrate", "gayrate [@user]", "Đo chỉ số gayrate vui.", ["gay"]),
-                cmd("poll", "poll <câu_hỏi>", "Tạo cuộc bình chọn với reaction 👍/👎."),
-                cmd("texttoimage", "texttoimage <nội_dung>", "Biến đoạn chữ thành ảnh thẻ trích dẫn (tối đa 300 ký tự).", ["tti", "quote"]),
-                cmd("afk", "afk [lý_do]", "Bật trạng thái AFK; bot sẽ báo thời gian AFK khi bạn nhắn lại hoặc bị tag.", ["setafk"]),
-            ]),
-        ],
-    },
-    "username": {
-        "names": ["username", "name", "check"],
-        "icon": "🔎",
-        "title": "Kiểm Tra Username Discord",
-        "color": "blurple",
-        "sections": [
-            (None, [
-                cmd("checkusername", "checkusername <tên>", "Kiểm tra 1 username còn trống không (hồi chiêu 5 giây).", ["check4c", "checkname", "cu"]),
-                cmd("checklist", "checklist <tên1> <tên2> ...", "Kiểm tra tối đa 15 username cùng lúc (hồi chiêu 30 giây)."),
-            ]),
-        ],
-    },
-    "music": {
-        "names": ["music", "nhac", "nghenhac"],
-        "icon": "🎶",
-        "title": "Nghe Nhạc Trong Kênh Thoại",
-        "color": "blurple",
-        "sections": [
-            (None, [
-                cmd("play", "play <tên bài / link / playlist>", "Phát nhạc từ tên bài, link/playlist YouTube, SoundCloud, Spotify hoặc link file âm thanh.", ["p"]),
-                cmd("join", "join", "Cho bot vào kênh thoại bạn đang ở.", ["j"]),
-                cmd("skip", "skip", "Bỏ qua bài đang phát (cần vote nếu kênh đông người).", ["s", "next"]),
-                cmd("pause", "pause", "Tạm dừng bài đang phát."),
-                cmd("resume", "resume", "Tiếp tục phát.", ["unpause"]),
-                cmd("queue", "queue", "Xem hàng chờ phát nhạc.", ["q"]),
-                cmd("nowplaying", "nowplaying", "Xem bài đang phát.", ["np"]),
-                cmd("volume", "volume [0-150]", "Xem hoặc chỉnh âm lượng.", ["vol"]),
-                cmd("loop", "loop", "Bật/tắt lặp lại bài đang phát."),
-                cmd("shuffle", "shuffle", "Xáo trộn thứ tự hàng chờ."),
-                cmd("stop", "stop", "Dừng hẳn, xóa hàng chờ và rời kênh thoại."),
-                cmd("leave", "leave", "Rời kênh thoại (giữ nguyên hàng chờ).", ["dc", "disconnect"]),
-                cmd("lyric", "lyric [tên_bài]", "Tìm lời bài hát (bỏ trống để tìm bài đang phát).", ["lyrics", "loi"]),
-                cmd("profile", "profile [@người]", "Xem thẻ ảnh thống kê nghe nhạc (Top Servers, Friends, Tracks).", ["pfcard", "musicprofile"]),
-                cmd("playfolder", "playfolder <tên_folder>", "Phát toàn bộ file nhạc trong thư mục.", ["pf", "folder"]),
-                cmd("folders", "folders", "Xem danh sách thư mục nhạc hiện có.", ["listfolders"]),
-            ]),
-        ],
-    },
-    "translate": {
-        "names": ["translate", "dich", "dịch"],
-        "icon": "🌐",
-        "title": "Dịch Ngôn Ngữ",
-        "color": "blurple",
-        "text": (
-            "Thả reaction 🌐 lên bất kỳ tin nhắn nào để bot tự dịch nhanh sang tiếng Việt.\n"
-            "Ngôn ngữ có thể gõ bằng mã (`en`, `ja`, `ko`, `zh`...) hoặc tên tiếng Việt (`anh`, `nhật`, `hàn`, `trung`...)."
-        ),
-        "sections": [
-            (None, [
-                cmd("translate", "translate <ngôn_ngữ> <nội_dung>", "Dịch văn bản sang ngôn ngữ chỉ định (mặc định: Tiếng Việt). Trả lời 1 tin nhắn + gõ lệnh để dịch tin đó.", ["tr", "dich"]),
-            ]),
-        ],
-    },
-    "troll": {
-        "names": ["troll", "quay", "fun"],
-        "icon": "🤡",
-        "title": "Quậy & Troll Bạn Bè",
-        "color": "orange",
-        "sections": [
-            (None, [
-                cmd("fakeban", "fakeban @user [lý_do]", "Giả vờ ban rồi lật kèo trêu bạn bè.", ["fban"]),
-                cmd("hack", "hack [@user]", "Giả lập hack tài khoản vui."),
-                cmd("sayas", "sayas @user <nội_dung>", "Nhắn tin giả danh tên & avatar người khác.", ["impersonate", "nhai"]),
-                cmd("ghostping", "ghostping @user", "Tag trộm rồi xóa tin ngay lập tức.", ["gp"]),
-                cmd("bomb", "bomb [@user]", "Đặt bom đếm ngược phát nổ.", ["bom"]),
-                cmd("roast", "roast [@user]", "Cà khịa nhẹ một người bạn.", ["cakhia"]),
-                cmd("iq", "iq [@user]", "Đo chỉ số IQ ngẫu nhiên."),
-                cmd("clown", "clown [@user]", "Đo độ hề của bạn bè.", ["he"]),
-            ]),
-        ],
-    },
-    "game": {
-        "names": ["game", "minigame", "minigames", "tro_choi"],
-        "icon": "🎮",
-        "title": "Minigame Giải Trí",
-        "color": "green",
-        "sections": [
-            (None, [
-                cmd("truthordare", "truthordare [that|thach] [@người]", "Chơi Thật hay Thách, có thể chỉ định người chơi.", ["tht", "thathaythach"]),
-                cmd("rps", "rps <keo|bua|bao>", "Oẳn tù tì (Kéo Búa Bao) với bot.", ["kbb", "keobuabao"]),
-                cmd("roll", "roll [NdM]", "Tung xúc xắc, VD `roll 2d6`.", ["xucxac", "dice"]),
-                cmd("coinflip", "coinflip", "Tung đồng xu Ngửa/Sấp.", ["txu", "tungxu"]),
-                cmd("guessnumber", "guessnumber [max]", "Đoán số bí mật từ 1 đến max (mặc định 100).", ["doanso"]),
-            ]),
-        ],
-    },
-    "settings": {
-        "names": ["settings", "caidat", "config"],
-        "icon": "⚙️",
-        "title": "Cài Đặt Server",
-        "color": "teal",
-        "sections": [
-            (None, [
-                cmd("settings", "settings", "Xem prefix và ngôn ngữ mặc định hiện tại của server.", ["caidat"]),
-                cmd("setprefix", "setprefix <prefix_mới>", "Đổi prefix riêng cho server này.", perm="Administrator"),
-                cmd("setlanguage", "setlanguage <vi|en>", "Đổi ngôn ngữ mặc định cho AI/Translate.", ["setlang"], "Administrator"),
-                cmd("resetsettings", "resetsettings", "Đưa prefix/ngôn ngữ về mặc định ban đầu.", perm="Administrator"),
-            ]),
-        ],
-    },
-    "ticket": {
-        "names": ["ticket"],
-        "icon": "🎫",
-        "title": "Hệ Thống Ticket Hỗ Trợ",
-        "color": "green",
-        "sections": [
-            (None, [
-                cmd("ticket_setup", "ticket_setup", "Mở menu cài đặt toàn diện cho hệ thống Ticket (danh mục, role, log, câu chào).", ["ticketsetup", "tsetup"], perm="Administrator"),
-                cmd("ticketpanel", "ticketpanel [#kênh]", "Gửi bảng nút mở Ticket vào kênh chỉ định.", ["tpanel"], perm="Administrator"),
-                cmd("ticket", "ticket", "Tạo kênh riêng tư để trao đổi với Ban Quản Trị."),
-                cmd("close_ticket", "close_ticket", "Đóng, xuất Transcript và xóa kênh ticket hiện tại.", ["closeticket"]),
-            ]),
-        ],
-    },
-    "voicemaster": {
-        "names": ["voicemaster", "vm", "voice"],
-        "icon": "🔊",
-        "title": "Phòng Thoại Riêng (VoiceMaster)",
-        "color": "blurple",
-        "sections": [
-            (None, [
-                cmd("vmsetup", "vmsetup [#kênh_thoại]", "Đặt kênh thoại Tạo Phòng (Join-to-Create); tự lưu tên phòng cũ của từng người.", perm="Administrator"),
-                cmd("vminterface", "vminterface", "Gửi bảng nút bấm điều khiển phòng thoại tạm (Đổi tên, Giới hạn, Khóa, Kick, Claim).", perm="Administrator"),
-            ]),
-        ],
-    },
-    "owner": {
-        "names": ["owner"],
-        "icon": "👑",
-        "title": "Lệnh Quản Lý Dành Cho Owner",
-        "color": "dark_gold",
-        "owner_only": True,
-        "sections": [
-            ("📣 Đăng nội dung cố định (TOS/Nội quy/Bảng giá)", [
-                cmd("setchannel", "setchannel <loại> <#kênh>", "Gán kênh cho 1 loại nội dung. Loại dựng sẵn: `tos`, `rules`, `pricing`, `privacy` (hoặc tự đặt tên).", ["setkenh"]),
-                cmd("send", "send <loại>", "Bot hỏi nội dung rồi đăng vào kênh đã gán cho loại đó.", ["post", "gui"]),
-                cmd("channels", "channels", "Xem danh sách loại đã gán kênh.", ["dskenh"]),
-                cmd("removechannel", "removechannel <loại>", "Bỏ gán kênh của 1 loại.", ["xoakenh"]),
-            ]),
-            ("🔎 Quét username", [
-                cmd("findusername", "findusername [3c|4c|5c|3l|4l|5l] [số_lượng] [delay]", "Quét ngẫu nhiên username (c=chữ+số, l=chỉ chữ). Gõ không kèm gì để hiện nút bấm chọn nhanh.", ["fu"]),
-                cmd("findpattern", "findpattern <mẫu> [delay]", "Quét theo mẫu, `?` = 1 ký tự bất kỳ. VD: `a??b`.", ["fp"]),
-                cmd("checkfile", "checkfile [delay]", "Đính kèm file `.txt` (mỗi dòng 1 tên) để check, tối đa 300 tên.", ["ckf"]),
-            ]),
-            ("🎛️ Điều khiển lượt quét", [
-                cmd("statususername", "statususername", "Xem tiến độ, rate limit và thống kê."),
-                cmd("pauseusername", "pauseusername", "Tạm dừng lượt quét."),
-                cmd("resumeusername", "resumeusername", "Tiếp tục lượt quét đã tạm dừng."),
-                cmd("stopusername", "stopusername", "Dừng hẳn lượt quét."),
-            ]),
-            ("📺 Ghi vào chủ đề kênh", [
-                cmd("settopicchannel", "settopicchannel <preset> <id_kênh>", "Gán kênh để tự ghi username trống vào chủ đề (topic) kênh đó. VD: `settopicchannel 4s 123...`"),
-                cmd("topicchannels", "topicchannels", "Xem danh sách kênh đang nhận cập nhật chủ đề theo từng preset."),
-            ]),
-            ("💾 Dữ liệu username", [
-                cmd("foundusername", "foundusername", "Xem các username trống đã tìm được (được lưu lại)."),
-                cmd("clearcacheusername", "clearcacheusername", "Xóa bộ nhớ đệm kết quả check."),
-            ]),
-            ("🧩 Quản lý Cog", [
-                cmd("load", "load <tên_cog>", "Nạp một Cog mới."),
-                cmd("unload", "unload <tên_cog>", "Gỡ một Cog đang chạy."),
-                cmd("reload", "reload [tên_cog]", "Tải lại code của Cog (bỏ trống = tất cả)."),
-                cmd("cogs", "cogs", "Xem danh sách Cog đang chạy và file trong thư mục cogs."),
-            ]),
-            ("💻 Code / BDFD / Chuyển tiếp / 24-7", [
-                cmd("code", "code <code | dm user_id nội_dung>", "Chạy Python (hỗ trợ await), biểu thức, cú pháp BDFD ($...), hoặc gửi DM theo ID."),
-                cmd("bdfd", "bdfd <script>", "Chạy trực tiếp cú pháp BDFD ($sum, $addBal, $if...).", ["bd"]),
-                cmd("24/7", "24/7", "Bật/tắt chế độ giữ kênh thoại 24/7 (chống tự rời khi hết nhạc).", ["247", "stay"]),
-                cmd("setforward", "setforward [kênh_nguồn] <kênh_đích>", "Chuyển tiếp tin nhắn qua Webhook sang kênh cố định (hỗ trợ xuyên server)."),
-                cmd("removeforward", "removeforward [kênh_nguồn]", "Tắt chuyển tiếp tin nhắn ở kênh nguồn.", ["unforward"]),
-                cmd("forwards", "forwards", "Xem danh sách các kênh đang chuyển tiếp."),
-            ]),
-            ("📜 Nhật ký", [
-                cmd("history", "history", "Xem 10 nhật ký sử dụng lệnh gần nhất.", ["hist", "logs"]),
-                cmd("clear_history", "clear_history", "Xóa toàn bộ nhật ký sử dụng lệnh."),
-            ]),
-        ],
-    },
+GROUP_MAP: Dict[str, Tuple[str, str]] = {
+    "core": ("🛠️ Hệ thống & Bot", "status,HelpCog,help"),
+    "mod": ("🛡️ Quản lý & Kiểm duyệt", "moderation,automod,roles,server_manage,honeypot,logger,announce,sticky,welcome,snipe,forward,partner,username"),
+    "ai": ("🤖 AI & Hỗ trợ", "AICog,ai,translate,study,sendmail"),
+    "eco": ("🪙 Kinh tế & Xã hội", "economy,giftcode,profile,afk,membercount,counting,globalchat,stalk,ticket"),
+    "fun": ("🎮 Giải trí & Minigames", "FunExtra,fun_tools,minigames,wordchain,imagegen"),
+    "voice": ("🎧 Voice & Âm nhạc", "music,voicemaster"),
+    "util": ("📦 Tiện ích khác", "utility,autoresponder,bdfd,settings"),
+    "owner": ("👑 Lệnh Owner", "bot_admin,code,BotAPI,github_sync,GitHubSync,filemanager"),
 }
 
-# thứ tự hiển thị ở menu chính (owner tách riêng)
-MENU_ORDER = ["ai", "eco", "mod", "util", "username", "music", "voicemaster", "translate", "game", "troll", "settings", "ticket"]
+OWNER_CMD_NAMES = {
+    "apply", "updatezip", "autoapply", "applychannel", "setupapply",
+    "setapplycat", "applycat", "autoapplyoff", "stopapply", "autoapplystatus",
+    "code", "eval", "exec", "reload", "reloadall", "load", "unload",
+    "shutdown", "restart", "sync", "noprefix", "noprefixoff",
+    "api", "apiinfo", "apikey", "apitoggle",
+    "ghsetup", "ghpush", "ghpull", "ghstatus", "ghcleanjson", "ghauto",
+    "dtpinchannel", "phonepinsetup", "statusalert", "stream", "setstatus",
+}
+
+_COG_TO_GROUP: Dict[str, str] = {}
+for _gk, (_title, _csv) in GROUP_MAP.items():
+    for _cname in _csv.split(","):
+        if _cname.strip():
+            _COG_TO_GROUP[_cname.strip().lower()] = _gk
 
 
-def make_color(name: str) -> discord.Color:
-    return getattr(discord.Color, name)()
+def _is_owner_cmd(cmd: commands.Command) -> bool:
+    if cmd.name.lower() in OWNER_CMD_NAMES:
+        return True
+    cog_low = (cmd.cog_name or "").lower()
+    if cog_low in ("bot_admin", "code", "botapi", "github_sync", "githubsync", "filemanager", "codecog"):
+        return True
+    doc = (cmd.help or cmd.short_doc or "").strip().lower()
+    if doc.startswith("(owner)") or doc.startswith("[owner]"):
+        return True
+    if any("is_owner" in getattr(chk, "__qualname__", "").lower() for chk in cmd.checks):
+        return True
+    return False
 
 
-def format_cmd(prefix: str, c: dict) -> str:
-    line = f"`{prefix}{c['usage']}` — {c['desc']}"
-    extra = []
-    if c["aliases"]:
-        extra.append("alias: " + ", ".join(f"`{a}`" for a in c["aliases"]))
-    if c["perm"]:
-        extra.append(f"quyền: {c['perm']}")
-    if extra:
-        line += " *(" + "; ".join(extra) + ")*"
-    return line
+def _get_group_key(cmd: commands.Command) -> str:
+    if _is_owner_cmd(cmd):
+        return "owner"
+    cog_name = cmd.cog_name
+    if not cog_name:
+        return "util"
+    low = cog_name.lower()
+    if low in _COG_TO_GROUP:
+        return _COG_TO_GROUP[low]
+    for k, g in _COG_TO_GROUP.items():
+        if k in low or low in k:
+            return g
+    return "util"
 
 
-def split_lines(lines: list[str], limit: int = 1000) -> list[str]:
-    """Gộp các dòng thành các khối không vượt quá giới hạn ký tự của 1 field."""
-    chunks, cur = [], ""
-    for line in lines:
-        if cur and len(cur) + len(line) + 1 > limit:
-            chunks.append(cur)
-            cur = line
-        else:
-            cur = f"{cur}\n{line}" if cur else line
-    if cur:
-        chunks.append(cur)
-    return chunks
+def _build_home_embed(
+    author: discord.abc.User,
+    total_cmds: int,
+    user_count: int,
+    owner_count: int,
+    cog_count: int,
+    page_count: int,
+) -> discord.Embed:
+    embed = discord.Embed(
+        title=f"🤖 | Prefix {PREFIX}",
+        description=(
+            f"✨ - Sử dụng các nút để chuyển trang, **Home** để về nhà\n"
+            f"🆘 - Cần Giúp Đỡ? Ấn Vào [Đây]({SUPPORT_URL}).\n\n"
+            f"🔎 - Tìm Hoặc Xem Chi Tiết: `{PREFIX}help <tên lệnh / từ khóa>`\n\n"
+            f"📊 Tổng: **{total_cmds}** lệnh (**{user_count}** người dùng • **{owner_count}** owner) • **{cog_count}** cogs • **{page_count}** nhóm"
+        ),
+        color=discord.Color.green(),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_author(
+        name=author.display_name,
+        icon_url=author.display_avatar.url if author.display_avatar else None,
+    )
+    embed.set_footer(text=f"yêu cầu bởi {author.display_name}")
+    return embed
 
 
-def find_category(key: str):
-    key = key.lower()
-    for cat_id, cat in CATEGORIES.items():
-        if key in cat["names"]:
-            return cat_id, cat
-    return None, None
+def _build_category_embed(
+    author: discord.abc.User,
+    title: str,
+    cmds: List[commands.Command],
+    page_idx: int,
+    total_pages: int,
+    is_owner_cat: bool = False,
+) -> discord.Embed:
+    lines = []
+    for c in cmds:
+        doc = (c.short_doc or "Chưa có mô tả.").strip()
+        lines.append(f"• `{PREFIX}{c.name}` — {doc}")
+    desc = "\n".join(lines) if lines else "Chưa có lệnh nào."
+    if len(desc) > 3900:
+        desc = desc[:3895].rsplit("\n", 1)[0] + "\n…"
+
+    embed = discord.Embed(
+        title=f"{title} ({len(cmds)} lệnh)",
+        description=desc,
+        color=discord.Color.gold() if is_owner_cat else discord.Color.green(),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_author(
+        name=author.display_name,
+        icon_url=author.display_avatar.url if author.display_avatar else None,
+    )
+    embed.set_footer(text=f"Trang {page_idx}/{total_pages} • yêu cầu bởi {author.display_name}")
+    return embed
 
 
-def find_command(key: str):
-    key = key.lower()
-    for cat_id, cat in CATEGORIES.items():
-        for _, cmds in cat["sections"]:
-            for c in cmds:
-                if key == c["name"] or key in c["aliases"]:
-                    return cat_id, cat, c
-    return None, None, None
-
-
-class HelpCog(commands.Cog):
-    def __init__(self, bot):
-        self.bot = bot
-
-    def is_owner(self, ctx) -> bool:
-        return ctx.author.id == OWNER_ID
-
-    def footer(self, embed, ctx):
-        embed.set_footer(text=f"Yêu cầu bởi {ctx.author.name}", icon_url=ctx.author.display_avatar.url)
-        embed.timestamp = discord.utils.utcnow()
-        if self.bot.user:
-            embed.set_thumbnail(url=self.bot.user.display_avatar.url)
-        return embed
-
-    def build_menu(self, ctx) -> discord.Embed:
-        prefix = ctx.prefix
-        embed = discord.Embed(
-            title="📚 Bảng Hướng Dẫn Sử Dụng - Quán Trà Bot",
-            description=(
-                f"Prefix của bot là `{prefix}`\n"
-                f"• `{prefix}help <danh_mục>` xem chi tiết một nhóm. VD: `{prefix}help eco`\n"
-                f"• `{prefix}help <lệnh>` xem cách dùng một lệnh. VD: `{prefix}help warn`\n"
-                "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬\n"
-                f"💬 **Support Server:** [Tham gia tại đây]({SUPPORT_URL})"
-            ),
-            color=discord.Color.teal(),
+def _build_cmd_embed(author: discord.abc.User, cmd: commands.Command) -> discord.Embed:
+    usage = f"{PREFIX}{cmd.qualified_name}"
+    if cmd.signature:
+        usage += f" {cmd.signature}"
+    desc = (cmd.help or cmd.short_doc or "Chưa có mô tả.").strip()
+    is_own = _is_owner_cmd(cmd)
+    embed = discord.Embed(
+        title=f"{'👑' if is_own else '📖'} Lệnh `{PREFIX}{cmd.qualified_name}`" + (" *(Owner)*" if is_own else ""),
+        description=desc,
+        color=discord.Color.gold() if is_own else discord.Color.green(),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_author(
+        name=author.display_name,
+        icon_url=author.display_avatar.url if author.display_avatar else None,
+    )
+    embed.add_field(name="Cú pháp", value=f"`{usage}`", inline=False)
+    if cmd.aliases:
+        embed.add_field(
+            name="Tên gọi khác",
+            value=", ".join(f"`{PREFIX}{a}`" for a in cmd.aliases),
+            inline=True,
         )
-        if self.bot.user:
-            embed.set_author(name=f"{self.bot.user.name} • Trung tâm trợ giúp", icon_url=self.bot.user.display_avatar.url)
-        for cat_id in MENU_ORDER:
-            cat = CATEGORIES[cat_id]
-            if cat_id == "ai":
-                value = cat["summary"]
-            else:
-                names = [c["name"] for _, cmds in cat["sections"] for c in cmds]
-                value = " ".join(f"`{prefix}{n}`" for n in names)
-            alias = "/".join(cat["names"][:2])
-            embed.add_field(name=f"{cat['icon']} {alias} — {cat['title']}", value=value, inline=False)
+    if cmd.cog_name:
+        embed.add_field(name="Nhóm / Cog", value=f"`{cmd.cog_name}`", inline=True)
+    embed.set_footer(text=f"yêu cầu bởi {author.display_name}")
+    return embed
 
-        if self.is_owner(ctx):
-            embed.add_field(
-                name="👑 owner — Dành cho Owner",
-                value=f"Danh sách lệnh Owner được tách riêng: gõ `{prefix}help owner`",
-                inline=False,
+
+class CommandSelect(discord.ui.Select):
+    def __init__(self, view: "HelpView", cmds: List[commands.Command]):
+        options = [
+            discord.SelectOption(
+                label="quay lại",
+                value="__back__",
+                description="trở về danh sách lệnh tổng quát.",
+                emoji="↩️",
             )
-        return self.footer(embed, ctx)
-
-    def build_category(self, ctx, cat: dict) -> discord.Embed:
-        prefix = ctx.prefix
-        embed = discord.Embed(title=f"{cat['icon']} {cat['title']}", color=make_color(cat["color"]))
-        if cat.get("text"):
-            embed.description = cat["text"]
-        for title, cmds in cat["sections"]:
-            lines = [format_cmd(prefix, c) for c in cmds]
-            for i, chunk in enumerate(split_lines(lines)):
-                name = title or "Danh sách lệnh"
-                if i:
-                    name += " (tiếp)"
-                embed.add_field(name=name, value=chunk, inline=False)
-        return self.footer(embed, ctx)
-
-    def build_command(self, ctx, cat: dict, c: dict) -> discord.Embed:
-        prefix = ctx.prefix
-        embed = discord.Embed(
-            title=f"📖 Lệnh {prefix}{c['name']}",
-            description=c["desc"],
-            color=make_color(cat["color"]),
+        ]
+        for c in cmds[:24]:
+            short = (c.short_doc or "Xem chi tiết lệnh.").strip()[:95]
+            options.append(
+                discord.SelectOption(
+                    label=c.name[:95],
+                    value=c.name,
+                    description=short or "Xem chi tiết lệnh.",
+                )
+            )
+        super().__init__(
+            placeholder="chọn một lệnh để xem chi tiết",
+            min_values=1,
+            max_values=1,
+            options=options,
+            row=0,
         )
-        embed.add_field(name="Cách dùng", value=f"`{prefix}{c['usage']}`", inline=False)
-        if c["aliases"]:
-            embed.add_field(name="Tên gọi khác", value=", ".join(f"`{prefix}{a}`" for a in c["aliases"]), inline=False)
-        if c["perm"]:
-            embed.add_field(name="Quyền cần có", value=c["perm"], inline=False)
-        embed.add_field(name="Nhóm", value=f"{cat['icon']} {cat['title']}", inline=False)
-        embed.add_field(name="Ký hiệu", value="`<...>` bắt buộc • `[...]` tùy chọn", inline=False)
-        return self.footer(embed, ctx)
+        self.help_view = view
 
-    @commands.hybrid_command(name="help")
-    async def help_command(self, ctx, *, query: str = None):
-        """Hiển thị bảng trợ giúp hướng dẫn sử dụng bot"""
-        prefix = ctx.prefix
-
-        if not query:
-            return await ctx.send(embed=self.build_menu(ctx))
-
-        query = query.strip().lower().removeprefix(prefix.lower())
-
-        # 1. Danh mục
-        cat_id, cat = find_category(query)
-        if cat:
-            if cat.get("owner_only") and not self.is_owner(ctx):
-                return await ctx.send("❌ Bạn không có quyền xem danh mục Owner!")
-            return await ctx.send(embed=self.build_category(ctx, cat))
-
-        # 2. Từng lệnh
-        cat_id, cat, c = find_command(query)
-        if c and not (cat.get("owner_only") and not self.is_owner(ctx)):
-            return await ctx.send(embed=self.build_command(ctx, cat, c))
-
-        await ctx.send(f"❌ Không tìm thấy danh mục hoặc lệnh `{query}`. Gõ `{prefix}help` để xem danh sách!")
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.help_view.author.id:
+            return await interaction.response.send_message(
+                "Hãy tự gõ `t!help` để mở bảng của bạn nhé.", ephemeral=True
+            )
+        val = self.values[0]
+        if val == "__back__":
+            embed = self.help_view.current_embed()
+            return await interaction.response.edit_message(embed=embed, view=self.help_view)
+        cmd = self.help_view.bot.get_command(val)
+        if not cmd:
+            return await interaction.response.send_message(
+                f"Không tìm thấy lệnh `{val}`.", ephemeral=True
+            )
+        await interaction.response.edit_message(
+            embed=_build_cmd_embed(self.help_view.author, cmd),
+            view=self.help_view,
+        )
 
 
-async def setup(bot):
+class HelpView(discord.ui.View):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        author: discord.abc.User,
+        pages: List[Tuple[str, str, List[commands.Command]]],
+        total_cmds: int,
+        user_count: int,
+        owner_count: int,
+        start_page: int = 0,
+    ):
+        super().__init__(timeout=180)
+        self.bot = bot
+        self.author = author
+        self.pages = pages  # list of (key, title, cmds)
+        self.total_cmds = total_cmds
+        self.user_count = user_count
+        self.owner_count = owner_count
+        self.page = start_page  # 0 = home, 1..len(pages) = categories
+        self._rebuild_components()
+
+    def _rebuild_components(self):
+        self.clear_items()
+        if self.page > 0 and self.page <= len(self.pages):
+            _, _, cmds = self.pages[self.page - 1]
+            self.add_item(CommandSelect(self, cmds))
+
+        prev_btn = discord.ui.Button(emoji="⬅️", style=discord.ButtonStyle.primary, row=1)
+        prev_btn.callback = self._on_prev
+        home_btn = discord.ui.Button(label="Home", style=discord.ButtonStyle.secondary, row=1)
+        home_btn.callback = self._on_home
+        next_btn = discord.ui.Button(emoji="➡️", style=discord.ButtonStyle.primary, row=1)
+        next_btn.callback = self._on_next
+
+        self.add_item(prev_btn)
+        self.add_item(home_btn)
+        self.add_item(next_btn)
+
+    def current_embed(self) -> discord.Embed:
+        if self.page == 0:
+            return _build_home_embed(
+                self.author,
+                self.total_cmds,
+                self.user_count,
+                self.owner_count,
+                len(self.bot.cogs),
+                len(self.pages),
+            )
+        gk, title, cmds = self.pages[self.page - 1]
+        return _build_category_embed(
+            self.author, title, cmds, self.page, len(self.pages), is_owner_cat=(gk == "owner")
+        )
+
+    async def _check_user(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author.id:
+            await interaction.response.send_message(
+                "Hãy tự gõ `t!help` để mở bảng của bạn nhé.", ephemeral=True
+            )
+            return False
+        return True
+
+    async def _on_prev(self, interaction: discord.Interaction):
+        if not await self._check_user(interaction):
+            return
+        total = len(self.pages) + 1
+        self.page = (self.page - 1) % total
+        self._rebuild_components()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+    async def _on_home(self, interaction: discord.Interaction):
+        if not await self._check_user(interaction):
+            return
+        self.page = 0
+        self._rebuild_components()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+    async def _on_next(self, interaction: discord.Interaction):
+        if not await self._check_user(interaction):
+            return
+        total = len(self.pages) + 1
+        self.page = (self.page + 1) % total
+        self._rebuild_components()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+
+class HelpCog(commands.Cog, name="HelpCog"):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self._orig_help = bot.remove_command("help")
+
+    def cog_unload(self):
+        if self._orig_help is not None:
+            try:
+                self.bot.add_command(self._orig_help)
+            except Exception:
+                pass
+
+    def _collect_pages(self) -> Tuple[List[Tuple[str, str, List[commands.Command]]], int, int, int]:
+        groups: Dict[str, List[commands.Command]] = {k: [] for k in GROUP_MAP}
+        seen = set()
+        for cmd in sorted(self.bot.commands, key=lambda c: c.name):
+            if cmd.hidden or cmd.name in seen:
+                continue
+            seen.add(cmd.name)
+            gk = _get_group_key(cmd)
+            groups.setdefault(gk, []).append(cmd)
+        pages = [
+            (gk, title, groups.get(gk, []))
+            for gk, (title, _) in GROUP_MAP.items()
+            if groups.get(gk)
+        ]
+        total = sum(len(cmds) for _, _, cmds in pages)
+        owner_count = len(groups.get("owner", []))
+        return pages, total, total - owner_count, owner_count
+
+    @commands.command(name="help", aliases=["h", "lenh", "commands"])
+    async def help_cmd(self, ctx: commands.Context, *, query: Optional[str] = None):
+        """Hiển thị toàn bộ hoặc chi tiết một lệnh của bot."""
+        pages, total_cmds, user_count, owner_count = self._collect_pages()
+
+        if query:
+            raw = query.strip()
+            low = raw.lower()
+            q = low[len(PREFIX):] if low.startswith(PREFIX) else low
+
+            # 1) Khớp đúng tên lệnh / alias (vd: t!help ping)
+            found = self.bot.get_command(q)
+            if found:
+                return await ctx.send(embed=_build_cmd_embed(ctx.author, found))
+
+            # 2) Khớp tên nhóm (vd: t!help owner, t!help fun...)
+            for idx, (gk, _, _) in enumerate(pages, 1):
+                if q == gk:
+                    view = HelpView(self.bot, ctx.author, pages, total_cmds, user_count, owner_count, start_page=idx)
+                    return await ctx.send(embed=view.current_embed(), view=view)
+
+            # 3) Tự động tìm gần đúng theo tên, alias, mô tả hoặc cog
+            matches = [
+                c for c in self.bot.commands
+                if not c.hidden and (
+                    q in c.name.lower()
+                    or any(q in a.lower() for a in c.aliases)
+                    or q in (c.short_doc or "").lower()
+                    or q in (c.cog_name or "").lower()
+                )
+            ]
+            if matches:
+                lines = [
+                    f"• {'👑 ' if _is_owner_cmd(c) else ''}`{PREFIX}{c.name}`"
+                    + (f" — {(c.short_doc or '').strip()}" if (c.short_doc or "").strip() else "")
+                    for c in sorted(matches, key=lambda x: x.name)[:20]
+                ]
+                embed = discord.Embed(
+                    title=f"🔎 Kết quả cho `{raw}` ({len(matches)} lệnh)",
+                    description="\n".join(lines)[:4000],
+                    color=discord.Color.green(),
+                )
+                embed.set_footer(text=f"Xem chi tiết: {PREFIX}help <tên lệnh> • yêu cầu bởi {ctx.author.display_name}")
+                return await ctx.send(embed=embed)
+
+            return await ctx.send(
+                embed=discord.Embed(
+                    title="❌ Không tìm thấy lệnh",
+                    description=f"Không tìm thấy `{raw}`. Thử `{PREFIX}hotro {raw}` để hỏi AI nhé.",
+                    color=discord.Color.red(),
+                )
+            )
+
+        view = HelpView(self.bot, ctx.author, pages, total_cmds, user_count, owner_count, start_page=0)
+        await ctx.send(embed=view.current_embed(), view=view)
+
+
+async def setup(bot: commands.Bot):
     await bot.add_cog(HelpCog(bot))
