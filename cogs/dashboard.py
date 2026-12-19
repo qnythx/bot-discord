@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import platform
@@ -11,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import time
+import zipfile
 from typing import Optional
 
 import discord
@@ -80,46 +82,161 @@ DASHBOARD_HTML = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quán Trà • Dashboard</title>
 <style>
-  :root{--bg:#0f1117;--card:#181b25;--border:#262b3a;--text:#e6e9f2;--muted:#8f98b2;--accent:#5865f2;--ok:#3ba55d;--warn:#faa61a;--bad:#ed4245}
-  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  body{margin:0;background:var(--bg);color:var(--text);padding:14px;max-width:1040px;margin-inline:auto}
-  header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-  h1{margin:0;font-size:1.3rem}
-  .badge{padding:4px 10px;border-radius:999px;font-size:.78rem;background:#1f3326;color:#7ee2a0;border:1px solid #2c5238}
-  .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
-  .tab{background:#181b25;border:1px solid var(--border);color:var(--muted);padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;font-weight:600;font-size:.86rem}
-  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  :root{
+    --bg:#06080e;
+    --card:rgba(20,24,36,0.88);
+    --border:rgba(255,255,255,0.11);
+    --hi:rgba(255,255,255,0.22);
+    --text:#eef2ff;
+    --muted:rgba(205,214,238,0.68);
+    --accent:#6d7bff;
+    --ok:#34d399;
+    --warn:#fbbf24;
+    --bad:#fb7185;
+  }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;min-height:100vh;
+    background:
+      radial-gradient(600px 380px at 8% -5%, rgba(99,102,241,0.22), transparent 62%),
+      radial-gradient(520px 340px at 94% 8%, rgba(14,165,233,0.16), transparent 60%),
+      radial-gradient(500px 320px at 50% 96%, rgba(168,85,247,0.14), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    padding:14px 14px 24px;
+    max-width:1020px;margin-inline:auto;
+  }
+  header{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+    margin-bottom:14px;padding:11px 15px;border-radius:18px;
+    background:linear-gradient(145deg,rgba(255,255,255,0.08),rgba(255,255,255,0.025));
+    border:1px solid var(--border);
+    box-shadow:inset 0 1px 0 var(--hi),0 8px 20px rgba(0,0,0,0.35);
+  }
+  h1{margin:0;font-size:1.25rem;letter-spacing:.15px}
+  .badge{
+    padding:4px 11px;border-radius:999px;font-size:.76rem;
+    background:rgba(52,211,153,0.15);color:#86efac;
+    border:1px solid rgba(52,211,153,0.36);
+  }
+
   .pane{display:none}
-  .pane.active{display:block}
+  .pane.active{display:block;animation:paneIn .22s ease-out both}
+  @keyframes paneIn{
+    from{opacity:0;transform:translateY(8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
-  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:12px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:12px;margin-bottom:12px}
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:18px;padding:14px;margin-bottom:12px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 6px 18px rgba(0,0,0,0.28);
+  }
   .two .card{margin-bottom:0}
-  .label{color:var(--muted);font-size:.75rem;margin-bottom:4px}
+  .label{color:var(--muted);font-size:.74rem;margin-bottom:3px}
   .val{font-size:1.15rem;font-weight:700}
-  h2{margin:0 0 10px;font-size:.98rem}
+  h2{margin:0 0 10px;font-size:.97rem;font-weight:650}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-  input,select,textarea,button{border-radius:10px;border:1px solid var(--border);background:#10131b;color:var(--text);padding:9px 11px;font-size:.9rem}
-  input,select,textarea{flex:1;min-width:120px}
+
+  input,select,textarea{
+    flex:1;min-width:120px;border-radius:12px;
+    border:1px solid rgba(255,255,255,0.14);
+    background:rgba(8,11,18,0.72);color:var(--text);
+    padding:9px 11px;font-size:.9rem;outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
   textarea{width:100%;min-height:66px;resize:vertical}
-  button{background:var(--accent);border:none;font-weight:600;cursor:pointer;padding:8px 13px;font-size:.86rem}
-  button.sec{background:#252a38}
-  button.ok{background:var(--ok)}
-  button.warn{background:#c97d10}
-  button.bad{background:var(--bad)}
-  button.sm{padding:4px 9px;font-size:.76rem;border-radius:8px}
-  button:active{transform:scale(.98)}
+
+  button{
+    border-radius:12px;
+    background:linear-gradient(135deg,#6d7bff,#4f46e5);
+    border:1px solid rgba(255,255,255,0.22);
+    color:#fff;font-weight:600;cursor:pointer;padding:8px 13px;font-size:.85rem;
+    transition:transform .12s ease;
+  }
+  button:active{transform:scale(.95)}
+  button.sec{background:rgba(255,255,255,0.09);border-color:rgba(255,255,255,0.14)}
+  button.ok{background:linear-gradient(135deg,#10b981,#059669)}
+  button.warn{background:linear-gradient(135deg,#f59e0b,#d97706)}
+  button.bad{background:linear-gradient(135deg,#f43f5e,#e11d48)}
+  button.sm{padding:4px 9px;font-size:.76rem;border-radius:9px}
+
   .log{margin-top:8px;font-size:.84rem;color:var(--muted);white-space:pre-wrap;line-height:1.45}
-  .term{background:#090b10;border:1px solid #262b3a;border-radius:10px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem;color:#c9f5d5;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow-y:auto;margin-top:8px}
-  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #202433;font-size:.85rem}
+  .term{
+    background:rgba(5,7,12,0.88);border:1px solid rgba(255,255,255,0.12);
+    border-radius:14px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:.81rem;color:#bbf7d0;white-space:pre-wrap;word-break:break-word;
+    max-height:300px;overflow-y:auto;margin-top:8px;
+  }
+  .item{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:8px 2px;border-bottom:1px solid rgba(255,255,255,0.07);font-size:.85rem;
+  }
   .item:last-child{border-bottom:none}
-  .ok-txt{color:#7ee2a0}.warn-txt{color:#ffd166}
-  .msg{padding:8px;border:1px solid #232838;border-radius:10px;margin-bottom:8px;background:#12151f;font-size:.85rem}
+  .ok-txt{color:#86efac}.warn-txt{color:#fde68a}
+  .msg{
+    padding:9px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;
+    margin-bottom:8px;background:rgba(10,13,22,0.72);font-size:.85rem;
+  }
   .msg small{color:var(--muted)}
   .scroll{max-height:300px;overflow-y:auto}
+
+  /* Floating Liquid Glass Bottom Nav (ONLY frosted element -> silky smooth 60fps!) */
+  .dock-wrap{
+    position:sticky;top:8px;z-index:99;
+    display:flex;justify-content:center;align-items:center;gap:10px;
+    margin:0 0 14px;padding:0;pointer-events:none;
+  }
+  .glass-dock::-webkit-scrollbar{display:none}
+  .glass-dock{
+    pointer-events:auto;
+    position:relative;display:flex;align-items:center;
+    padding:5px;border-radius:999px;
+    background:rgba(24,27,36,0.68);
+    border:1px solid rgba(255,255,255,0.2);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 10px 30px rgba(0,0,0,0.55);
+    backdrop-filter:blur(14px) saturate(160%);
+    -webkit-backdrop-filter:blur(14px) saturate(160%);
+    max-width:calc(100vw - 74px);overflow-x:auto;scrollbar-width:none;
+  }
+  .nav-pill{
+    position:absolute;top:5px;left:5px;height:calc(100% - 10px);
+    border-radius:999px;
+    background:linear-gradient(145deg,rgba(255,255,255,0.22),rgba(255,255,255,0.09));
+    border:1px solid rgba(255,255,255,0.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.38);
+    transition:transform .32s cubic-bezier(.22,1.22,.36,1),width .28s cubic-bezier(.22,1,.36,1);
+    pointer-events:none;will-change:transform,width;
+  }
+  .dock-btn{
+    position:relative;z-index:1;
+    background:transparent;border:none;box-shadow:none;
+    color:rgba(225,232,250,0.68);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;padding:7px 14px;border-radius:999px;flex:0 0 auto;
+    font-size:.7rem;font-weight:600;white-space:nowrap;cursor:pointer;
+    transition:color .2s ease;
+  }
+  .dock-btn span.ic{font-size:1.05rem;line-height:1}
+  .dock-btn.active{color:#fff}
+  .dock-btn:active{transform:scale(.92)}
+  .dock-fab{
+    pointer-events:auto;
+    width:48px;height:48px;border-radius:50%;padding:0;
+    display:flex;align-items:center;justify-content:center;font-size:1.15rem;
+    background:rgba(24,27,36,0.72);
+    border:1px solid rgba(255,255,255,0.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 10px 26px rgba(0,0,0,0.5);
+    backdrop-filter:blur(14px) saturate(160%);
+    -webkit-backdrop-filter:blur(14px) saturate(160%);
+  }
 </style>
 </head>
 <body>
+
 <header>
   <h1>🍵 Quán Trà • Dashboard</h1>
   <div class="row" style="margin:0;align-items:center">
@@ -128,12 +245,17 @@ DASHBOARD_HTML = r"""<!doctype html>
   </div>
 </header>
 
-<div class="tabs">
-  <div class="tab active" onclick="openTab('overview',this)">📊 Tổng quan</div>
-  <div class="tab" onclick="openTab('manage',this)">🛠️ Quản lý Bot</div>
-  <div class="tab" onclick="openTab('termux',this)">💻 Termux</div>
-  <div class="tab" onclick="openTab('servers',this)">🏠 Server & Tin nhắn</div>
-  <div class="tab" onclick="openTab('github',this)">🐙 GitHub & Bảo mật</div>
+<div class="dock-wrap">
+  <nav class="glass-dock" id="glassDock">
+    <div class="nav-pill" id="navPill"></div>
+    <button class="dock-btn active" data-tab="overview" onclick="openTab('overview',this)"><span class="ic">📊</span><span>Tổng quan</span></button>
+    <button class="dock-btn" data-tab="manage" onclick="openTab('manage',this)"><span class="ic">🛠️</span><span>Quản lý Bot</span></button>
+    <button class="dock-btn" data-tab="tools" onclick="openTab('tools',this)"><span class="ic">🧰</span><span>Lệnh & Tìm User</span></button>
+    <button class="dock-btn" data-tab="termux" onclick="openTab('termux',this)"><span class="ic">💻</span><span>Termux</span></button>
+    <button class="dock-btn" data-tab="servers" onclick="openTab('servers',this)"><span class="ic">🏠</span><span>Server & Tin nhắn</span></button>
+    <button class="dock-btn" data-tab="github" onclick="openTab('github',this)"><span class="ic">🐙</span><span>GitHub & Bảo mật</span></button>
+  </nav>
+  <button class="dock-fab" onclick="refresh()" title="Làm mới">🔄</button>
 </div>
 
 <!-- OVERVIEW -->
@@ -245,6 +367,15 @@ DASHBOARD_HTML = r"""<!doctype html>
   </div>
 
   <div class="card" style="margin-top:12px">
+    <h2>📦 Auto-Apply File (.zip / .py)</h2>
+    <div class="row">
+      <input type="file" id="applyFile" accept=".zip,.py" multiple>
+      <button class="ok" onclick="uploadApply()">⬆️ Upload & Tự Reload</button>
+    </div>
+    <div class="log" id="applyLog">Chọn 1 hoặc nhiều file .zip / .py — tự giải nén, tự bỏ qua .json và tự reload cog luôn!</div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
     <h2>🧩 Quản lý chi tiết từng Cog</h2>
     <div class="row">
       <input id="customCog" placeholder="Nạp cog mới (vd: status, api)">
@@ -253,6 +384,43 @@ DASHBOARD_HTML = r"""<!doctype html>
     </div>
     <div id="cogList" class="scroll"></div>
     <div class="log" id="reloadLog"></div>
+  </div>
+</div>
+
+<!-- TOOLS: FIND USER & RUN COMMAND -->
+<div id="pane-tools" class="pane">
+  <div class="two">
+    <div class="card">
+      <h2>🔎 Tìm User ID (username / ID)</h2>
+      <div class="row">
+        <input id="findQuery" placeholder="Username, tên hiển thị hoặc ID" onkeydown="if(event.key==='Enter')findUser()">
+        <button onclick="findUser()">Tìm</button>
+      </div>
+      <div id="findOut" class="log">Nhập tên hoặc ID để tra cứu ngay.</div>
+    </div>
+
+    <div class="card">
+      <h2>🤖 Chạy lệnh bot trên Dashboard</h2>
+      <div class="row">
+        <input id="cmdInput" placeholder="vd: ping, status, shards, angi, boi ngủ?" onkeydown="if(event.key==='Enter')runBotCmd()">
+        <button class="ok" onclick="runBotCmd()">▶ Chạy</button>
+      </div>
+      <div class="row">
+        <button class="sec sm" onclick="quickCmd('ping')">ping</button>
+        <button class="sec sm" onclick="quickCmd('status')">status</button>
+        <button class="sec sm" onclick="quickCmd('shards')">shards</button>
+        <button class="sec sm" onclick="quickCmd('angi')">angi</button>
+        <button class="sec sm" onclick="quickCmd('nhanpham')">nhanpham</button>
+        <button class="sec sm" onclick="quickCmd('future')">future</button>
+      </div>
+      <div class="row" style="align-items:center;margin-bottom:4px">
+        <input id="cmdChannelId" placeholder="Channel ID (chỉ cần nếu tick gửi thật)">
+      </div>
+      <label style="font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="cmdSendReal" style="flex:0;min-width:auto"> Gửi kết quả thật lên kênh Discord
+      </label>
+      <div class="term" id="cmdOut">Nhập lệnh (có hoặc không có t!) rồi bấm Chạy.</div>
+    </div>
   </div>
 </div>
 
@@ -330,12 +498,23 @@ const TOKEN = new URLSearchParams(location.search).get("token") || "";
 let autoOn = true;
 const hdr = () => ({"X-Dash-Token": TOKEN, "Content-Type": "application/json"});
 
-function openTab(id, el){
-  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
-  document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));
-  if(el) el.classList.add("active");
-  document.getElementById("pane-"+id).classList.add("active");
+function movePill(btn){
+  const pill = document.getElementById("navPill");
+  const dock = document.getElementById("glassDock");
+  if(!pill || !dock || !btn) return;
+  pill.style.width = btn.offsetWidth + "px";
+  pill.style.transform = `translateX(${btn.offsetLeft - 5}px)`;
 }
+function openTab(id, el){
+  document.querySelectorAll(".dock-btn").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));
+  const targetBtn = el || document.querySelector(`.dock-btn[data-tab="${id}"]`);
+  if(targetBtn){ targetBtn.classList.add("active"); movePill(targetBtn); }
+  document.getElementById("pane-"+id).classList.add("active");
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+window.addEventListener("load", ()=>movePill(document.querySelector(".dock-btn.active")));
+window.addEventListener("resize", ()=>movePill(document.querySelector(".dock-btn.active")));
 function fmtUp(s){
   const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
   return (d?d+"d ":"")+h+"h "+m+"m";
@@ -553,6 +732,76 @@ async function resetToken(){
   if(!confirm("Đổi token Dashboard mới? Link cũ sẽ hết hiệu lực ngay.")) return;
   const d = await api("/dash/api/reset_token", {method:"POST"});
   if(d.ok) alert("Đã đổi token mới! Gõ t!frontend hoặc /frontend trên Discord để lấy link mới.");
+}
+
+
+
+async function uploadApply(){
+  const input = document.getElementById("applyFile");
+  const log = document.getElementById("applyLog");
+  if(!input.files || !input.files.length){
+    log.textContent = "Chọn ít nhất 1 file .zip hoặc .py trước nhé.";
+    return;
+  }
+  log.textContent = "⏳ Đang upload & auto-apply...";
+  const fd = new FormData();
+  for(const f of input.files) fd.append("file", f);
+  const r = await fetch("/dash/api/apply?token=" + encodeURIComponent(TOKEN), {
+    method: "POST",
+    headers: {"X-Dash-Token": TOKEN},
+    body: fd
+  });
+  const d = await r.json();
+  if(!d.ok){ log.textContent = "❌ " + d.error; return; }
+  let lines = [`✅ Cập nhật ${d.saved.length} file: ${d.saved.join(", ") || "Không có"}`];
+  if(d.reloaded.length) lines.push(`🔄 Đã reload: ${d.reloaded.join(", ")}`);
+  if(d.failed.length) lines.push(`❌ Lỗi: ${d.failed.join(" | ")}`);
+  if(d.skipped.length) lines.push(`⏭️ Bỏ qua: ${d.skipped.join(", ")}`);
+  log.textContent = lines.join("\n");
+  input.value = "";
+  refresh();
+}
+
+async function findUser(){
+  const q = document.getElementById("findQuery").value.trim();
+  const box = document.getElementById("findOut");
+  if(!q) return;
+  box.textContent = "Đang tìm...";
+  const d = await api("/dash/api/finduser", {method:"POST", body:JSON.stringify({query:q})});
+  if(!d.ok){ box.textContent = "❌ " + d.error; return; }
+  if(!d.users || !d.users.length){ box.textContent = "Không tìm thấy user nào khớp với " + q; return; }
+  box.innerHTML = d.users.map(u=>
+    `<div class="item">
+      <div style="display:flex;align-items:center;gap:8px">
+        ${u.avatar?`<img src="${esc(u.avatar)}" style="width:32px;height:32px;border-radius:50%">`:""}
+        <div>
+          <strong>${esc(u.display_name)}</strong> ${u.bot?"🤖":""}<br>
+          <small style="color:var(--muted)">@${esc(u.name)} • ID: <code>${u.id}</code>${u.mutual_count!=null?" • "+u.mutual_count+" sv chung":""}</small>
+        </div>
+      </div>
+      <button class="sec sm" onclick="navigator.clipboard.writeText('${u.id}');this.textContent='Đã copy';setTimeout(()=>this.textContent='Copy ID',1200)">Copy ID</button>
+    </div>`
+  ).join("");
+}
+
+function quickCmd(c){
+  document.getElementById("cmdInput").value = c;
+  runBotCmd();
+}
+
+async function runBotCmd(){
+  const raw = document.getElementById("cmdInput").value.trim();
+  const out = document.getElementById("cmdOut");
+  if(!raw) return;
+  const send_real = document.getElementById("cmdSendReal").checked;
+  const channel_id = document.getElementById("cmdChannelId").value.trim();
+  out.textContent = "⏳ Đang chạy: " + raw;
+  const d = await api("/dash/api/runcmd", {
+    method:"POST",
+    body:JSON.stringify({command:raw, send_real, channel_id})
+  });
+  if(!d.ok){ out.textContent = "❌ " + d.error; return; }
+  out.textContent = d.output || "(Lệnh đã chạy nhưng không có nội dung trả về.)";
 }
 
 refresh();
@@ -776,6 +1025,232 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             return web.json_response({"ok": True, "code": proc.returncode, "output": text})
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def ep_finduser(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        body = await self._read_json(request)
+        raw = str(body.get("query", "")).strip()
+        if not raw:
+            return web.json_response({"ok": False, "error": "missing_query"}, status=400)
+
+        results = []
+        seen = set()
+
+        def _pack(u: discord.abc.User):
+            if u.id in seen:
+                return
+            seen.add(u.id)
+            mutual = sum(1 for g in self.bot.guilds if g.get_member(u.id) is not None)
+            results.append({
+                "id": str(u.id),
+                "name": u.name,
+                "display_name": u.display_name,
+                "bot": u.bot,
+                "avatar": u.display_avatar.url if u.display_avatar else "",
+                "mutual_count": mutual,
+            })
+
+        cleaned = raw.strip("<@!>")
+        if cleaned.isdigit():
+            u = self.bot.get_user(int(cleaned))
+            if u is None:
+                try:
+                    u = await self.bot.fetch_user(int(cleaned))
+                except discord.HTTPException:
+                    u = None
+            if u:
+                _pack(u)
+            return web.json_response({"ok": True, "users": results})
+
+        q = raw.lower().lstrip("@")
+        exact, partial = [], []
+        checked = set()
+        for g in self.bot.guilds:
+            for m in g.members:
+                if m.id in checked:
+                    continue
+                checked.add(m.id)
+                fields = [m.name.lower(), (getattr(m, "global_name", None) or "").lower(), (m.nick or "").lower(), m.display_name.lower()]
+                if q in fields:
+                    exact.append(m)
+                elif any(q in f for f in fields if f):
+                    partial.append(m)
+        for u in (exact + partial)[:15]:
+            _pack(u)
+        return web.json_response({"ok": True, "users": results})
+
+    async def ep_runcmd(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        body = await self._read_json(request)
+        raw = str(body.get("command", "")).strip()
+        if not raw:
+            return web.json_response({"ok": False, "error": "missing_command"}, status=400)
+        if raw.startswith(("t!", "t?", ".")):
+            raw = raw[2:].strip() if raw.startswith(("t!", "t?")) else raw[1:].strip()
+        if not raw:
+            return web.json_response({"ok": False, "error": "empty_command"}, status=400)
+
+        parts = raw.split(None, 1)
+        cmd_name = parts[0].lower()
+        cmd = self.bot.get_command(cmd_name)
+        if cmd is None:
+            return web.json_response({"ok": False, "error": f"Không tìm thấy lệnh '{cmd_name}'."}, status=404)
+
+        send_real = bool(body.get("send_real", False))
+        cid_raw = str(body.get("channel_id", "")).strip()
+        channel = None
+        if cid_raw.isdigit():
+            channel = self.bot.get_channel(int(cid_raw))
+        if channel is None:
+            for g in self.bot.guilds:
+                if g.text_channels:
+                    channel = g.text_channels[0]
+                    break
+        if channel is None:
+            return web.json_response({"ok": False, "error": "no_channel_available"}, status=404)
+
+        owner_obj = channel.guild.get_member(OWNER_ID) or self.bot.get_user(OWNER_ID)
+        if owner_obj is None:
+            try:
+                owner_obj = await self.bot.fetch_user(OWNER_ID)
+            except discord.HTTPException:
+                return web.json_response({"ok": False, "error": "owner_not_found"}, status=404)
+
+        captured = []
+
+        class _DashMsg:
+            def __init__(self, ch, author, content):
+                self.id = 0
+                self.channel = ch
+                self.guild = getattr(ch, "guild", None)
+                self.author = author
+                self.content = content
+                self.attachments = []
+                self.mentions = []
+                self.role_mentions = []
+                self.channel_mentions = []
+                self.mention_everyone = False
+                self.reference = None
+                self.created_at = discord.utils.utcnow()
+                self._state = ch._state
+
+            async def reply(self, content=None, **kwargs):
+                return await _capture_send(content, **kwargs)
+
+            async def delete(self, **kwargs):
+                return None
+
+            async def add_reaction(self, *args, **kwargs):
+                return None
+
+        async def _capture_send(content=None, **kwargs):
+            parts_out = []
+            if content:
+                parts_out.append(str(content))
+            emb = kwargs.get("embed")
+            if isinstance(emb, discord.Embed):
+                if emb.title:
+                    parts_out.append(f"[{emb.title}]")
+                if emb.description:
+                    parts_out.append(emb.description)
+                for f in emb.fields:
+                    parts_out.append(f"• {f.name}: {f.value}")
+            captured.append("\n".join(parts_out))
+            if send_real:
+                return await channel.send(content=content, **kwargs)
+            return _DashMsg(channel, self.bot.user, str(content or ""))
+
+        fake_msg = _DashMsg(channel, owner_obj, f"t!{raw}")
+        ctx = await self.bot.get_context(fake_msg)
+        ctx.send = _capture_send
+        ctx.reply = _capture_send
+        ctx.typing = lambda: _NullAsyncCM()
+
+        class _NullAsyncCM:
+            async def __aenter__(self):
+                return None
+            async def __aexit__(self, *args):
+                return False
+
+        try:
+            await self.bot.invoke(ctx)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": f"{type(e).__name__}: {e}"}, status=500)
+
+        return web.json_response({"ok": True, "output": "\n\n".join(captured).strip()})
+
+    async def ep_apply(self, request: web.Request) -> web.Response:
+        if not self._check_auth(request):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        reader = await request.multipart()
+        saved, reloaded, failed, skipped = [], [], [], []
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name != "file" or not part.filename:
+                continue
+            fname = os.path.basename(part.filename)
+            raw = await part.read(decode=False)
+            low = fname.lower()
+
+            if low.endswith(".zip"):
+                try:
+                    zf = zipfile.ZipFile(io.BytesIO(raw))
+                except Exception as e:
+                    failed.append(f"{fname}: zip không hợp lệ ({e})")
+                    continue
+                with zf:
+                    for info in zf.infolist():
+                        if info.is_dir():
+                            continue
+                        rel = os.path.normpath(info.filename).lstrip("/\\")
+                        if rel.startswith("..") or os.path.isabs(rel) or rel.lower().endswith(".json"):
+                            skipped.append(info.filename)
+                            continue
+                        os.makedirs(os.path.dirname(rel) or ".", exist_ok=True)
+                        with open(rel, "wb") as f:
+                            f.write(zf.read(info.filename))
+                        saved.append(rel)
+                        if rel.startswith("cogs" + os.sep) and rel.endswith(".py"):
+                            ext = "cogs." + os.path.splitext(os.path.basename(rel))[0]
+                            try:
+                                if ext in self.bot.extensions:
+                                    await self.bot.reload_extension(ext)
+                                else:
+                                    await self.bot.load_extension(ext)
+                                reloaded.append(ext)
+                            except Exception as e:
+                                failed.append(f"{ext} ({e})")
+            elif low.endswith(".py"):
+                rel = os.path.join("cogs", fname)
+                os.makedirs("cogs", exist_ok=True)
+                with open(rel, "wb") as f:
+                    f.write(raw)
+                saved.append(rel)
+                ext = "cogs." + os.path.splitext(fname)[0]
+                try:
+                    if ext in self.bot.extensions:
+                        await self.bot.reload_extension(ext)
+                    else:
+                        await self.bot.load_extension(ext)
+                    reloaded.append(ext)
+                except Exception as e:
+                    failed.append(f"{ext} ({e})")
+            else:
+                skipped.append(fname)
+
+        if not saved and not failed and not skipped:
+            return web.json_response({"ok": False, "error": "Chưa nhận được file nào."}, status=400)
+        return web.json_response({
+            "ok": True,
+            "saved": saved,
+            "reloaded": reloaded,
+            "failed": failed,
+            "skipped": skipped,
+        })
 
     async def ep_reload(self, request: web.Request) -> web.Response:
         if not self._check_auth(request):
@@ -1017,6 +1492,9 @@ class DashboardCog(commands.Cog, name="Dashboard"):
             r.add_post("/dash/api/wakelock", self.ep_wakelock)
             r.add_post("/dash/api/sync_slash", self.ep_sync_slash)
             r.add_post("/dash/api/termux", self.ep_termux)
+            r.add_post("/dash/api/finduser", self.ep_finduser)
+            r.add_post("/dash/api/runcmd", self.ep_runcmd)
+            r.add_post("/dash/api/apply", self.ep_apply)
             r.add_post("/dash/api/reload", self.ep_reload)
             r.add_post("/dash/api/cog_action", self.ep_cog_action)
             r.add_post("/dash/api/presence", self.ep_presence)
