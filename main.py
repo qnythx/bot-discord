@@ -11,6 +11,7 @@ import env_loader
 env_loader.load_env()
 
 import guild_settings
+import json_store
 
 # BOT SETUP
 BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_DISCORD_BOT_TOKEN_HERE")
@@ -81,7 +82,7 @@ bot = QuanTraBot(
 bot.guild_settings = settings_store
 
 # FILE DATA
-DATA_FILE = "bot_data.json"
+DATA_FILE = json_store.json_path("bot_data.json")
 
 # LUU TRU DU LIEU BO NHO TAM
 bot.warns = {}
@@ -252,6 +253,9 @@ async def list_cogs(ctx):
     loaded_cogs = [cog.replace("cogs.", "") for cog in bot.extensions.keys()]
     all_files = []
 
+    moved_json = json_store.migrate_all_root_json()
+    if moved_json:
+        print(f"[json] Đã chuyển {len(moved_json)} file vào json/: {', '.join(moved_json)}")
     if os.path.exists("./cogs"):
         all_files = [f[:-3] for f in os.listdir("./cogs") if f.endswith(".py") and not f.startswith("__")]
 
