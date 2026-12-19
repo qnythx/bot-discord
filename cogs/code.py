@@ -14,7 +14,7 @@ from typing import Optional
 import discord
 from discord.ext import commands
 
-AUTO_APPLY_CONFIG_FILE = "auto_apply_config.json"
+AUTO_APPLY_CONFIG_FILE = os.path.join("json", "auto_apply_config.json")
 DEFAULT_OWNER_ID = 1278867909229285448
 DEFAULT_CHANNEL_NAME = "auto-apply"
 
@@ -40,6 +40,7 @@ class CodeCog(commands.Cog):
             pass
 
     def _save_config(self):
+        os.makedirs("json", exist_ok=True)
         try:
             with open(AUTO_APPLY_CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump(
